@@ -34,34 +34,15 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/*
- * Foto bukti Izin/Sakit.
- *
- * Firebase Storage berbayar, jadi foto disimpan sebagai TEKS di Firestore:
- *   foto dari galeri -> dikecilkan (sisi terpanjang maks 1280 px) -> JPEG -> teks Base64
- * Satu dokumen Firestore maksimal 1 MiB, jadi teksnya dijaga di bawah BATAS_TEKS.
- * Kalau masih kebesaran, kualitas JPEG diturunkan, lalu ukuran gambar diperkecil lagi.
- *
- * Dosen melihatnya dengan kebalikannya: teks Base64 -> byte JPEG -> gambar.
- */
 object BuktiFoto {
     private const val SISI_MAKS = 1280
     private const val SISI_MIN = 480
 
-    /** ~700 ribu karakter Base64 = ~525 KB JPEG. Aman di bawah batas dokumen 1 MiB. */
     const val BATAS_TEKS = 700_000
 
-    /**
-     * Membaca foto dari galeri dan mengubahnya jadi teks Base64 yang sudah dikompres.
-     * Berat (decode gambar), jadi panggil dari Dispatchers.IO / Default.
-     * Melempar IllegalArgumentException dengan pesan yang bisa ditampilkan kalau gagal.
-     */
     fun kompres(context: Context, uri: Uri): String {
         val resolver = context.contentResolver
 
-        // 1. Baca ukuran asli saja (belum memuat gambarnya).
-        // Catatan: dengan inJustDecodeBounds, decodeStream SELALU mengembalikan null dan hanya
-        // mengisi outWidth/outHeight, jadi yang dicek di sini hanya apakah file bisa dibuka.
         val ukuran = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         val aliran = resolver.openInputStream(uri) ?: throw IllegalArgumentException("Foto tidak bisa dibuka.")
         aliran.use { BitmapFactory.decodeStream(it, null, ukuran) }
@@ -69,14 +50,12 @@ object BuktiFoto {
             throw IllegalArgumentException("File yang dipilih bukan foto.")
         }
 
-        // 2. Muat dalam ukuran yang sudah dikecilkan (hemat memori untuk foto kamera 12 MP+)
         var sample = 1
         while (max(ukuran.outWidth, ukuran.outHeight) / (sample * 2) >= SISI_MAKS) sample *= 2
         val opsi = BitmapFactory.Options().apply { inSampleSize = sample }
         val mentah = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opsi) }
             ?: throw IllegalArgumentException("Foto tidak bisa dibaca.")
 
-        // 3. Putar sesuai orientasi kamera (foto HP sering tersimpan miring)
         val derajat = try {
             resolver.openInputStream(uri)?.use { derajatExif(ExifInterface(it)) } ?: 0
         } catch (e: Exception) {
@@ -84,7 +63,6 @@ object BuktiFoto {
         }
         var gambar = perkecil(putar(mentah, derajat), SISI_MAKS)
 
-        // 4. Kompres sampai muat
         while (true) {
             for (kualitas in intArrayOf(75, 65, 55, 45, 35)) {
                 val teks = keBase64(gambar, kualitas)
@@ -96,7 +74,6 @@ object BuktiFoto {
         }
     }
 
-    /** Teks Base64 -> gambar. null kalau teksnya rusak. */
     fun keBitmap(base64: String): Bitmap? = try {
         val byte = Base64.decode(base64, Base64.NO_WRAP)
         BitmapFactory.decodeByteArray(byte, 0, byte.size)
@@ -104,7 +81,6 @@ object BuktiFoto {
         null
     }
 
-    /** Perkiraan ukuran file untuk ditampilkan, misalnya "180 KB". */
     fun ukuranTeks(base64: String): String = "${base64.length * 3 / 4 / 1024} KB"
 
     private fun keBase64(gambar: Bitmap, kualitas: Int): String {
@@ -140,12 +116,6 @@ object BuktiFoto {
         }
 }
 
-/**
- * Dialog untuk dosen: menampilkan keterangan dan foto bukti Izin/Sakit seorang mahasiswa.
- * Foto baru diunduh saat dialog dibuka (lewat [muatFoto]).
- *
- * @param muatFoto mengambil teks Base64 foto, null kalau mahasiswa tidak mengunggah foto
- */
 @Composable
 fun BuktiDialog(
     judul: String,
@@ -202,10 +172,6 @@ fun BuktiDialog(
     )
 }
 
-/**
- * Ringkasan keterangan Izin/Sakit di kartu daftar (Pantau Sesi, Rekap Kehadiran).
- * Tidak tampil apa-apa kalau tidak ada keterangan maupun foto.
- */
 @Composable
 fun KeteranganRingkas(keterangan: String?, adaBukti: Boolean, onLihat: () -> Unit) {
     if (keterangan.isNullOrBlank() && !adaBukti) return

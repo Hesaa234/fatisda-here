@@ -26,12 +26,11 @@ fun BukaSesi(
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Default: mulai sekarang, selesai 2 jam lagi (paling lambat 23:59)
     val (awalMulai, awalSelesai) = remember { jamDefault() }
     var terpilih by remember { mutableStateOf(matkulAwal) }
     var jamMulai by remember { mutableStateOf(awalMulai) }
     var jamSelesai by remember { mutableStateOf(awalSelesai) }
-    var sudahDitekan by remember { mutableStateOf(false) } // cegah sesi terbuat dua kali
+    var sudahDitekan by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     fun pilihJam(awal: String, onPilih: (String) -> Unit) {
@@ -46,7 +45,7 @@ fun BukaSesi(
     }
 
     val sekarang = jamSekarang()
-    val jamValid = jamSelesai > jamMulai // format HH:mm, aman dibandingkan sebagai teks
+    val jamValid = jamSelesai > jamMulai
     val belumLewat = jamSelesai > sekarang
     val bisaBuka = terpilih != null && jamValid && belumLewat && !sudahDitekan
 
@@ -66,7 +65,6 @@ fun BukaSesi(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FieldLabel("Mata Kuliah")
                     if (matkulAwal != null) {
-                        // Dibuka dari halaman detail matkul: mata kuliah sudah pasti, tidak bisa diganti
                         ClickableField(matkulAwal.judul, "-", onClick = {}, enabled = false)
                     } else {
                         SelectField(

@@ -4,7 +4,6 @@ import com.fatisdahere.app.data.PositioningConfigRepository
 import com.fatisdahere.app.data.terapkanConfig
 import com.fatisdahere.app.positioning.PositioningParams
 
-/** Versi dummy: config disimpan di memori selama aplikasi berjalan. */
 class FakePositioningConfigRepository : PositioningConfigRepository {
     private val rssiMin = mutableMapOf<String, Int>()
     private val distanceMax = mutableMapOf<String, Double>()

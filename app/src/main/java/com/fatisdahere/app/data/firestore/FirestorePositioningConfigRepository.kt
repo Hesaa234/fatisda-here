@@ -7,7 +7,6 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
 
-/** Dokumen config/positioning. Rules: semua yang login boleh membaca, hanya admin yang menulis. */
 class FirestorePositioningConfigRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
 ) : PositioningConfigRepository {
@@ -21,7 +20,6 @@ class FirestorePositioningConfigRepository(
     }
 
     override suspend fun saveRoom(roomId: String, rssiMin: Int, distanceMax: Double) {
-        // merge: hanya ruangan ini yang berubah, ruangan lain dan field umum tetap
         dokumen.set(
             mapOf(
                 "rssiMin" to mapOf(roomId to rssiMin),

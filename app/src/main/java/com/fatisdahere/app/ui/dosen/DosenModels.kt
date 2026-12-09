@@ -2,11 +2,6 @@ package com.fatisdahere.app.ui.dosen
 
 import com.fatisdahere.app.ui.components.AttendanceStatus
 
-/*
- * Model tampilan untuk halaman dosen. Diisi dari data asli (repository) di DosenApp.kt.
- * Field "id"/"uid"/"sessionId" boleh kosong untuk data contoh di Preview.
- */
-
 data class MataKuliah(
     val kode: String,
     val nama: String,
@@ -29,7 +24,6 @@ data class SesiAktif(
     val judul get() = "($kodeMatkul) - $namaMatkul"
 }
 
-/** terjadwal = sesi belum dimulai (dibuka dosen untuk jam nanti). */
 data class Pertemuan(
     val nomor: Int,
     val hadir: Int,
@@ -40,7 +34,6 @@ data class Pertemuan(
     val terjadwal: Boolean = false
 )
 
-/** Rekap satu mahasiswa untuk semua pertemuan yang sudah selesai (Rekap Kehadiran > Per Mahasiswa). */
 data class RekapMahasiswa(
     val nama: String,
     val nim: String,
@@ -59,10 +52,6 @@ data class Peserta(
     val uid: String = ""
 )
 
-/**
- * Untuk Pantau Sesi. jam = jam absen (null kalau belum absen).
- * keterangan/adaBukti = isian mahasiswa saat memilih Sakit/Izin.
- */
 data class KehadiranMahasiswa(
     val nama: String,
     val nim: String,
@@ -73,10 +62,6 @@ data class KehadiranMahasiswa(
     val adaBukti: Boolean = false
 )
 
-/**
- * Untuk Rekap Kehadiran. manual = true kalau status diubah dosen atau Sakit/Izin dari mahasiswa;
- * false = hasil verifikasi otomatis. keterangan/adaBukti = isian mahasiswa saat Sakit/Izin.
- */
 data class CatatanKehadiran(
     val nama: String,
     val nim: String,

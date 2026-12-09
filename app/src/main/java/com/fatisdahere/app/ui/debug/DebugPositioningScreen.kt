@@ -128,7 +128,6 @@ fun DebugPositioningScreen(
                         try {
                             val scans = scanner.scan(SCANS_PER_ATTEMPT) { progress = it }
                             val evaluations = scans.map { engine.evaluateScan(it, selectedRoomId) }
-                            // PDR belum dipasang di aplikasi tes: perpindahan dianggap 0.
                             val decision = engine.decide(scans, MotionSummary(0, 0.0), selectedRoomId)
                             result = TestResult(selectedRoomId, scans, evaluations, decision, scanner.staleScanCount)
                         } catch (e: SecurityException) {

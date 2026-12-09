@@ -34,7 +34,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             FatisdaTheme {
-                // true = buka layar debug positioning (X-01), melewati login
                 val modeDebug = false
 
                 if (modeDebug) {
@@ -54,7 +53,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** AppUser bukan Parcelable, jadi disimpan sebagai daftar string agar selamat dari recreate Activity. */
 private val AppUserSaver = listSaver<AppUser?, String>(
     save = { u ->
         if (u == null) emptyList()
@@ -69,10 +67,6 @@ private val AppUserSaver = listSaver<AppUser?, String>(
     }
 )
 
-/**
- * Login, lalu arahkan ke halaman sesuai role akun.
- * Login diingat: saat aplikasi dibuka, sesi Firebase yang masih ada dipulihkan tanpa login ulang.
- */
 @Composable
 private fun FatisdaApp(container: AppContainer) {
     var user by rememberSaveable(stateSaver = AppUserSaver) { mutableStateOf<AppUser?>(null) }
@@ -80,7 +74,6 @@ private fun FatisdaApp(container: AppContainer) {
     var password by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    // true selama memeriksa sesi login sebelumnya (hanya sekali saat aplikasi dibuka)
     var memulihkan by rememberSaveable { mutableStateOf(user == null) }
     val scope = rememberCoroutineScope()
 
@@ -122,8 +115,6 @@ private fun FatisdaApp(container: AppContainer) {
                         isLoading = true
                         error = null
 
-                        // Email: hapus spasi di awal/akhir dan jadikan huruf kecil.
-                        // Kata sandi TIDAK di-trim karena spasi bisa jadi bagian dari kata sandi.
                         val cleanEmail = email.trim().lowercase()
 
                         container.authRepository.signIn(cleanEmail, password)
