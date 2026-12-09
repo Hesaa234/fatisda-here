@@ -24,13 +24,6 @@ import com.fatisdahere.app.data.UserRepository
 import com.fatisdahere.app.data.attendanceId
 import kotlinx.coroutines.delay
 
-/*
- * Versi dummy dari semua repository. Perilakunya dibuat mirip Firestore
- * (misalnya absen dua kali di sesi yang sama ditolak) supaya saat ditukar ke Firebase
- * tidak ada kejutan di layar.
- */
-
-/** Jeda kecil supaya indikator loading di layar ikut teruji. */
 private suspend fun simulasiJaringan() = delay(250)
 
 class FakeAuthRepository(private val db: FakeDatabase) : AuthRepository {
@@ -39,7 +32,6 @@ class FakeAuthRepository(private val db: FakeDatabase) : AuthRepository {
         if (email.isBlank() || password.isBlank()) {
             return Result.failure(IllegalArgumentException("Email dan kata sandi wajib diisi."))
         }
-        // Domain email bebas: yang dicocokkan hanya bagian sebelum "@" (mahasiswa1, dosen1, admin, ...).
         val nama = email.trim().substringBefore('@').lowercase()
         val user = db.users.firstOrNull { it.email.substringBefore('@').lowercase() == nama }
             ?: return Result.failure(IllegalArgumentException("Akun tidak ditemukan. Coba mahasiswa1, dosen1, atau admin."))
@@ -48,7 +40,6 @@ class FakeAuthRepository(private val db: FakeDatabase) : AuthRepository {
 
     override suspend fun signOut() {}
 
-    /** Mode demo: tidak ada login yang diingat. */
     override suspend fun currentUser(): AppUser? = null
 
     override suspend fun sendPasswordReset(email: String): Result<Unit> {
@@ -257,7 +248,6 @@ class FakeSessionRepository(private val db: FakeDatabase) : SessionRepository {
         db.proofs.removeAll { it.sessionId == sessionId }
     }
 
-    /** Mode demo tidak punya realtime. */
     override fun listenSessions(courseIds: List<String>, onChange: (List<AttendanceSession>) -> Unit): () -> Unit = {}
 }
 

@@ -31,16 +31,6 @@ private suspend fun muatDataAdmin(c: AppContainer) = DataAdmin(
     rooms = c.roomRepository.rooms()
 )
 
-/**
- * Alur admin:
- * Beranda -> Akun -> Tambah Akun
- *                 -> (pilih akun) Edit Akun (nama, NIM/NIP, kirim email reset kata sandi)
- * Beranda -> Mata Kuliah -> Tambah Mata Kuliah
- *                        -> (pilih matkul) Edit Mata Kuliah -> Kelola Peserta
- * Beranda -> Kalibrasi Ruangan -> Ruangan Baru (Data -> Ukur -> Olah & Aktifkan)
- *                                -> (pilih ruangan) Setel batas / Titik / Ukur ulang / Edit data
- * Header (nama di kanan atas) -> Profil -> Log Out
- */
 @Composable
 fun AdminApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
     var layar by rememberSaveable { mutableStateOf(LayarAdmin.BERANDA) }
@@ -50,18 +40,15 @@ fun AdminApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
     var galatMuat by remember { mutableStateOf<String?>(null) }
     var galatAksi by remember { mutableStateOf<String?>(null) }
 
-    // --- state form akun ---
     var simpanAkunLoading by remember { mutableStateOf(false) }
     var simpanAkunGalat by remember { mutableStateOf<String?>(null) }
     var pesanAkun by remember { mutableStateOf<String?>(null) }
 
-    // --- state edit akun ---
     var akunIdTerpilih by rememberSaveable { mutableStateOf<String?>(null) }
     var editAkunLoading by remember { mutableStateOf(false) }
     var editAkunGalat by remember { mutableStateOf<String?>(null) }
     var editAkunPesan by remember { mutableStateOf<String?>(null) }
 
-    // --- state form matkul ---
     var simpanMatkulLoading by remember { mutableStateOf(false) }
     var simpanMatkulGalat by remember { mutableStateOf<String?>(null) }
     var pesanMatkul by remember { mutableStateOf<String?>(null) }
@@ -122,7 +109,6 @@ fun AdminApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
     val daftarRuangan = d.rooms.map { it.id to it.name }
     val course = d.courses.firstOrNull { it.id == courseIdTerpilih }
 
-    // Daftar NIM & NIP yang sudah terpakai (untuk validasi duplikasi di FormAkun)
     val nimTerpakai = d.users.mapNotNull { it.nim }
     val nipTerpakai = d.users.mapNotNull { it.nip }
 

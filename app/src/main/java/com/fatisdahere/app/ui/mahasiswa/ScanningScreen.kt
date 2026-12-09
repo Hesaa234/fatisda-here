@@ -36,31 +36,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Tahap proses absen yang sedang berjalan, diatur oleh MahasiswaApp. */
 sealed interface ProsesAbsen {
     object Siap : ProsesAbsen
     data class Memindai(val selesai: Int, val total: Int) : ProsesAbsen
     object Memproses : ProsesAbsen
 }
 
-/** Isian tambahan untuk Sakit/Izin. fotoBase64 = foto bukti yang sudah dikompres (lihat BuktiFoto). */
 data class KeteranganIzin(val catatan: String, val fotoBase64: String)
 
-/** Batas panjang keterangan Sakit/Izin. */
 private const val CATATAN_MAKS = 300
 private const val CATATAN_MIN = 5
 
-/**
- * Halaman absen. Keterangan Hadir diverifikasi lewat scan Wi-Fi + engine KNN (dijalankan MahasiswaApp);
- * Sakit/Izin tanpa scan, tapi wajib mengisi keterangan dan melampirkan foto bukti.
- *
- * Halaman ini hanya memastikan izin lokasi, Wi-Fi, dan lokasi HP siap (Hadir) atau isian lengkap
- * (Sakit/Izin) sebelum memanggil [onKirim].
- *
- * @param proses tahap yang sedang berjalan, untuk menampilkan progres scan
- * @param onKirim dipanggil saat mahasiswa menekan tombol kirim, membawa keterangan yang dipilih;
- *   untuk Sakit/Izin juga membawa catatan dan foto bukti
- */
 @Composable
 fun ScanningScreen(
     userName: String,
@@ -77,7 +63,6 @@ fun ScanningScreen(
     var galat by remember { mutableStateOf<String?>(null) }
     val sibuk = proses != ProsesAbsen.Siap
 
-    // Isian Sakit/Izin
     var catatan by remember { mutableStateOf("") }
     var fotoBase64 by remember { mutableStateOf<String?>(null) }
     var fotoPratinjau by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -89,7 +74,6 @@ fun ScanningScreen(
     val catatanCukup = catatan.trim().length >= CATATAN_MIN
     val isianLengkap = !perluBukti || (catatanCukup && fotoBase64 != null)
 
-    /** Hadir perlu Wi-Fi dan lokasi aktif; kalau belum, tampilkan pesan dan jangan kirim. */
     fun kirimJikaSiap(status: AttendanceStatus) {
         if (status == AttendanceStatus.Hadir) {
             galat = wifiEnvironmentProblem(context)
@@ -103,7 +87,6 @@ fun ScanningScreen(
         onKirim(status, KeteranganIzin(catatan.trim(), foto))
     }
 
-    /** Foto dari galeri dikompres di latar belakang supaya layar tidak macet. */
     fun prosesFoto(uri: Uri) {
         scope.launch {
             memprosesFoto = true
@@ -242,7 +225,6 @@ fun ScanningScreen(
     }
 }
 
-/** Isian keterangan + foto bukti untuk Sakit/Izin. */
 @Composable
 private fun IsianIzin(
     catatan: String,

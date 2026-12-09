@@ -16,10 +16,6 @@ import androidx.compose.ui.unit.sp
 import com.fatisdahere.app.ui.components.*
 import com.fatisdahere.app.ui.theme.*
 
-/**
- * @param peserta peserta yang sudah terdaftar di matkul ini
- * @param daftarMahasiswa semua mahasiswa yang bisa ditambahkan (cari berdasarkan NIM / nama)
- */
 @Composable
 fun KelolaPeserta(
     username: String,
@@ -33,7 +29,7 @@ fun KelolaPeserta(
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
-    var pesan by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // teks, isError
+    var pesan by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var hapusTarget by remember { mutableStateOf<Peserta?>(null) }
 
     val q = query.trim()

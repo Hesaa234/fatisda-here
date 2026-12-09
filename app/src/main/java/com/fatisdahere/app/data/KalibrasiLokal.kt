@@ -4,18 +4,9 @@ import android.content.Context
 import com.fatisdahere.app.positioning.PositioningParams
 import com.fatisdahere.app.positioning.RoomParams
 
-/**
- * Batas KNN sementara per ruangan untuk kalibrasi di lapangan, disimpan di HP ini saja
- * (SharedPreferences). Hanya dipakai menu Tes KNN admin; absen mahasiswa tetap memakai
- * PositioningParams.default() di kode.
- *
- * Kalau batas yang pas sudah ketemu, salin angkanya ke PositioningParams.default()
- * (atau nanti ke Firestore config/positioning).
- */
 class KalibrasiLokal(context: Context) {
     private val prefs = context.getSharedPreferences("kalibrasi_knn", Context.MODE_PRIVATE)
 
-    /** Parameter default dengan batas yang sudah diubah di HP ini (kalau ada). */
     fun params(base: PositioningParams = PositioningParams.default()): PositioningParams =
         base.copy(rooms = base.rooms.mapValues { (roomId, room) -> terapkan(roomId, room) })
 

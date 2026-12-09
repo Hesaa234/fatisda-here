@@ -10,10 +10,6 @@ import com.google.firebase.FirebaseNetworkException
 import kotlinx.coroutines.tasks.await
 import kotlin.coroutines.cancellation.CancellationException
 
-/**
- * Login asli dengan Firebase Authentication.
- * Setelah email dan kata sandi benar, data user (nama, role, NIM/NIP) dibaca dari users/{uid}.
- */
 class FirebaseAuthRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
@@ -51,10 +47,6 @@ class FirebaseAuthRepository(
         auth.signOut()
     }
 
-    /**
-     * Firebase menyimpan sesi login di HP, jadi setelah aplikasi ditutup user masih login.
-     * Data users/{uid} dibaca ulang supaya nama/role selalu terbaru.
-     */
     override suspend fun currentUser(): AppUser? {
         val uid = auth.currentUser?.uid ?: return null
         return try {
@@ -62,7 +54,7 @@ class FirebaseAuthRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            null // offline / gagal: tampilkan layar login biasa
+            null
         }
     }
 
