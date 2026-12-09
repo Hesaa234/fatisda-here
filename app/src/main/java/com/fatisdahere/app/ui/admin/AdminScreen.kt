@@ -75,8 +75,7 @@ fun BerandaAdmin(
     onAkun: () -> Unit,
     onMatkul: () -> Unit,
     onRuangan: () -> Unit,
-    onProfileClick: () -> Unit,
-    onTesKnn: () -> Unit = {}
+    onProfileClick: () -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -94,8 +93,7 @@ fun BerandaAdmin(
             item { SectionTitle("Panel Admin") }
             item { MenuCard("Akun", "$jumlahAkun akun mahasiswa, dosen, dan admin", onAkun) }
             item { MenuCard("Mata Kuliah", "$jumlahMatkul mata kuliah · atur dosen dan peserta", onMatkul) }
-            item { MenuCard("Ruangan", "$jumlahRuangan ruangan dengan data fingerprint", onRuangan) }
-            item { MenuCard("Tes KNN & Kalibrasi", "Uji posisi di tiap ruangan, setel batas, rekap akurasi", onTesKnn) }
+            item { MenuCard("Kalibrasi Ruangan", "$jumlahRuangan ruangan · tambah ruangan baru, ukur titik, setel batas", onRuangan) }
         }
     }
 }

@@ -108,6 +108,8 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
     var waktuMuat by remember { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
 
+    LaunchedEffect(Unit) { container.muatParameterKnn() }
+
     LaunchedEffect(user.uid, versi) {
         try {
             now = System.currentTimeMillis()

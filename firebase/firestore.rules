@@ -128,6 +128,16 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // ---------- kalibrasiRuangan & kalibrasiDraft (menu Kalibrasi Ruangan admin) ----------
+    // Data yang berlaku dibaca semua HP (dipakai absen); draft dan penulisan hanya admin.
+    match /kalibrasiRuangan/{roomId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /kalibrasiDraft/{roomId} {
+      allow read, write: if isAdmin();
+    }
+
     // ---------- knnTests (uji KNN di lapangan dari menu admin) ----------
     match /knnTests/{testId} {
       allow read, create, delete: if isAdmin();

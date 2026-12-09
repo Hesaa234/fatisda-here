@@ -158,6 +158,19 @@ class FirestoreRoomRepository(
 ) : RoomRepository {
     override suspend fun rooms(): List<Room> =
         db.collection(ROOMS).get().await().documents.mapNotNull { it.toRoom() }.sortedBy { it.name }
+
+    override suspend fun simpanRuangan(id: String, nama: String, mainApPrefix: String) {
+        val ref = db.collection(ROOMS).document(id)
+        if (ref.get().await().exists()) {
+            ref.update(mapOf("name" to nama, "mainApPrefix" to mainApPrefix)).await()
+        } else {
+            ref.set(mapOf("name" to nama, "building" to "", "floor" to 0, "mainApPrefix" to mainApPrefix)).await()
+        }
+    }
+
+    override suspend fun hapusRuangan(id: String) {
+        db.collection(ROOMS).document(id).delete().await()
+    }
 }
 
 class FirestoreCourseRepository(

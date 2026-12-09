@@ -10,6 +10,8 @@ import com.fatisdahere.app.data.AuthRepository
 import com.fatisdahere.app.data.Course
 import com.fatisdahere.app.data.CourseRepository
 import com.fatisdahere.app.data.KalibrasiRepository
+import com.fatisdahere.app.data.KalibrasiRuangan
+import com.fatisdahere.app.data.KalibrasiRuanganRepository
 import com.fatisdahere.app.data.KnnTest
 import com.fatisdahere.app.data.NewAccount
 import com.fatisdahere.app.data.PresenceStatus
@@ -104,6 +106,44 @@ class FakeRoomRepository(private val db: FakeDatabase) : RoomRepository {
     override suspend fun rooms(): List<Room> {
         simulasiJaringan()
         return db.rooms.toList()
+    }
+
+    override suspend fun simpanRuangan(id: String, nama: String, mainApPrefix: String) {
+        simulasiJaringan()
+        val index = db.rooms.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            db.rooms[index] = db.rooms[index].copy(name = nama, mainApPrefix = mainApPrefix)
+        } else {
+            db.rooms += Room(id, nama, "", 0, mainApPrefix)
+        }
+    }
+
+    override suspend fun hapusRuangan(id: String) {
+        simulasiJaringan()
+        db.rooms.removeAll { it.id == id }
+    }
+}
+
+class FakeKalibrasiRuanganRepository(private val db: FakeDatabase) : KalibrasiRuanganRepository {
+    override suspend fun semuaAktif(): List<KalibrasiRuangan> {
+        simulasiJaringan()
+        return db.kalibrasiRuangan.map { it.copy(draft = null) }
+    }
+
+    override suspend fun semuaLengkap(): List<KalibrasiRuangan> {
+        simulasiJaringan()
+        return db.kalibrasiRuangan.toList()
+    }
+
+    override suspend fun simpan(data: KalibrasiRuangan) {
+        simulasiJaringan()
+        val index = db.kalibrasiRuangan.indexOfFirst { it.roomId == data.roomId }
+        if (index >= 0) db.kalibrasiRuangan[index] = data else db.kalibrasiRuangan += data
+    }
+
+    override suspend fun hapus(roomId: String) {
+        simulasiJaringan()
+        db.kalibrasiRuangan.removeAll { it.roomId == roomId }
     }
 }
 
