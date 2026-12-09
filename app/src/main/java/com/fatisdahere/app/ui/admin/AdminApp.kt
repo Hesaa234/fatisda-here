@@ -17,7 +17,7 @@ import com.fatisdahere.app.ui.theme.PageBackground
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
-private enum class LayarAdmin { BERANDA, AKUN, TAMBAH_AKUN, EDIT_AKUN, MATKUL, TAMBAH_MATKUL, EDIT_MATKUL, PESERTA, RUANGAN, TES_KNN, PROFIL }
+private enum class LayarAdmin { BERANDA, AKUN, TAMBAH_AKUN, EDIT_AKUN, MATKUL, TAMBAH_MATKUL, EDIT_MATKUL, PESERTA, KALIBRASI, PROFIL }
 
 private class DataAdmin(val users: List<AppUser>, val courses: List<Course>, val rooms: List<Room>) {
     val usersById = users.associateBy { it.uid }
@@ -37,8 +37,8 @@ private suspend fun muatDataAdmin(c: AppContainer) = DataAdmin(
  *                 -> (pilih akun) Edit Akun (nama, NIM/NIP, kirim email reset kata sandi)
  * Beranda -> Mata Kuliah -> Tambah Mata Kuliah
  *                        -> (pilih matkul) Edit Mata Kuliah -> Kelola Peserta
- * Beranda -> Ruangan (hanya lihat)
- * Beranda -> Tes KNN & Kalibrasi (uji posisi di lapangan)
+ * Beranda -> Kalibrasi Ruangan -> Ruangan Baru (Data -> Ukur -> Olah & Aktifkan)
+ *                                -> (pilih ruangan) Setel batas / Titik / Ukur ulang / Edit data
  * Header (nama di kanan atas) -> Profil -> Log Out
  */
 @Composable
@@ -366,33 +366,13 @@ fun AdminApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
                 )
             }
 
-            tujuan == LayarAdmin.TES_KNN -> TesKnnScreen(
+            tujuan == LayarAdmin.KALIBRASI -> KalibrasiApp(
                 username = user.name,
                 userId = user.uid,
-                fingerprint = container.fingerprint,
-                defaultParams = container.positioningParams,
-                kalibrasi = container.kalibrasiLokal,
-                scanner = container.wifiScanner,
-                motionTracker = container.motionTracker,
-                repository = container.kalibrasiRepository,
-                sumberParameter = container.sumberParameter,
-                muatParameter = { container.muatParameterKnn() },
-                simpanUntukSemua = { roomId, rssiMin, distanceMax ->
-                    container.simpanParameterRuangan(roomId, rssiMin, distanceMax)
-                },
+                container = container,
                 onBack = keBeranda,
-                onProfileClick = keProfil
-            )
-
-            tujuan == LayarAdmin.RUANGAN -> DaftarRuangan(
-                username = user.name,
-                ruangan = d.rooms.map {
-                    val lokasi = listOf(it.building, if (it.floor > 0) "Lantai ${it.floor}" else "")
-                        .filter { s -> s.isNotBlank() }.joinToString(" · ").ifEmpty { "-" }
-                    RuanganUi(it.id, it.name, lokasi, it.mainApPrefix.ifEmpty { "-" })
-                },
-                onBack = keBeranda,
-                onProfileClick = keProfil
+                onProfileClick = keProfil,
+                onBerubah = { versi++ }
             )
 
             else -> BerandaAdmin(
@@ -408,9 +388,8 @@ fun AdminApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
                     pesanMatkul = null
                     layar = LayarAdmin.MATKUL
                 },
-                onRuangan = { layar = LayarAdmin.RUANGAN },
-                onProfileClick = keProfil,
-                onTesKnn = { layar = LayarAdmin.TES_KNN }
+                onRuangan = { layar = LayarAdmin.KALIBRASI },
+                onProfileClick = keProfil
             )
         }
     }

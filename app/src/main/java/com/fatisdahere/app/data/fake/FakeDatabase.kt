@@ -27,6 +27,7 @@ class FakeDatabase(nowMs: Long = System.currentTimeMillis()) {
 
     val users = mutableListOf<AppUser>()
     val rooms = mutableListOf<Room>()
+    val kalibrasiRuangan = mutableListOf<com.fatisdahere.app.data.KalibrasiRuangan>()
     val courses = mutableListOf<Course>()
     val sessions = mutableListOf<AttendanceSession>()
     val attendances = mutableListOf<Attendance>()
