@@ -182,10 +182,6 @@ class FirestoreCourseRepository(
         db.collection(COURSES).document(course.id).set(course.toMap()).await()
     }
 
-    override suspend fun setStudents(courseId: String, studentIds: List<String>) {
-        db.collection(COURSES).document(courseId).update("studentIds", studentIds.distinct()).await()
-    }
-
     override suspend fun addStudent(courseId: String, studentId: String) {
         db.collection(COURSES).document(courseId)
             .update("studentIds", FieldValue.arrayUnion(studentId))
@@ -210,14 +206,6 @@ class FirestoreCourseRepository(
 class FirestoreSessionRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
 ) : SessionRepository {
-
-    override suspend fun openSessionsFor(courseIds: List<String>, nowMs: Long): List<AttendanceSession> {
-        if (courseIds.isEmpty()) return emptyList()
-        return courseIds.distinct().chunked(IN_LIMIT).flatMap { chunk ->
-            db.collection(SESSIONS).whereIn("courseId", chunk)
-                .get().await().documents.mapNotNull { it.toSession() }
-        }.filter { it.isOpen(nowMs) }
-    }
 
     override suspend fun sessionsOfCourse(courseId: String): List<AttendanceSession> =
         db.collection(SESSIONS).whereEqualTo("courseId", courseId)
@@ -267,9 +255,6 @@ class FirestoreSessionRepository(
 class FirestoreAttendanceRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
 ) : AttendanceRepository {
-
-    override suspend fun hasAttended(sessionId: String, uid: String): Boolean =
-        db.collection(ATTENDANCES).document(attendanceId(sessionId, uid)).get().await().exists()
 
     override suspend fun save(attendance: Attendance, proof: Proof?): Result<Unit> = try {
         val ref = db.collection(ATTENDANCES).document(attendance.id)

@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
@@ -43,8 +42,6 @@ data class MatkulAdminUi(
 ) {
     val judul get() = "($kode) - $nama"
 }
-
-data class RuanganUi(val id: String, val nama: String, val lokasi: String, val apUtama: String)
 
 fun labelRole(role: Role) = when (role) {
     Role.MAHASISWA -> "Mahasiswa"
@@ -530,46 +527,6 @@ fun FormMatkulAdmin(
             },
             onDismiss = { konfirmasiHapus = false }
         )
-    }
-}
-
-@Composable
-fun DaftarRuangan(
-    username: String,
-    ruangan: List<RuanganUi>,
-    onBack: () -> Unit,
-    onProfileClick: () -> Unit
-) {
-    Scaffold(
-        topBar = { HeaderHalaman("Ruangan", "Data ruangan hasil kalibrasi", username, onProfileClick, onBack) },
-        containerColor = PageBackground
-    ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                SectionCard {
-                    HelperText(
-                        "Ruangan dibuat dari hasil kalibrasi fingerprint, jadi tidak ditambah dari aplikasi. " +
-                            "Data diubah lewat Firebase Console (koleksi rooms)."
-                    )
-                }
-            }
-            if (ruangan.isEmpty()) item { KartuKosong("Belum ada data ruangan.") }
-            items(ruangan) { r ->
-                ItemCard(inisial = r.nama) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ItemTitle(r.nama)
-                        ItemSubtitle(r.lokasi)
-                        ItemSubtitle("AP utama: ${r.apUtama}")
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Text(r.id, fontSize = 12.sp, color = TextMuted, textAlign = TextAlign.End)
-                }
-            }
-        }
     }
 }
 

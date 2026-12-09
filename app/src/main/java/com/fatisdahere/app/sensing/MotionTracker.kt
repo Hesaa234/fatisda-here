@@ -12,8 +12,6 @@ class MotionTracker(context: Context) {
     private val sensorManager = context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val akselerometer: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-    val tersedia: Boolean get() = akselerometer != null
-
     private var langkah = 0
     private var halus = SensorManager.GRAVITY_EARTH.toDouble()
     private var diPuncak = false

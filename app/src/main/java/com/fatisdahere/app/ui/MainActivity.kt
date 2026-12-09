@@ -6,13 +6,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
 import com.fatisdahere.app.data.AppUser
 import com.fatisdahere.app.data.Role
 import com.fatisdahere.app.di.AppContainer
@@ -20,7 +17,6 @@ import com.fatisdahere.app.ui.admin.AdminApp
 import com.fatisdahere.app.ui.auth.LoginScreen
 import com.fatisdahere.app.ui.components.FatisdaTopBar
 import com.fatisdahere.app.ui.components.LoadingContent
-import com.fatisdahere.app.ui.debug.DebugPositioningScreen
 import com.fatisdahere.app.ui.dosen.DosenApp
 import com.fatisdahere.app.ui.mahasiswa.MahasiswaApp
 import com.fatisdahere.app.ui.theme.FatisdaTheme
@@ -34,20 +30,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             FatisdaTheme {
-                val modeDebug = false
-
-                if (modeDebug) {
-                    Surface(modifier = Modifier.fillMaxSize()) {
-                        DebugPositioningScreen(
-                            fingerprint = container.fingerprint,
-                            engine = container.positioningEngine,
-                            params = container.positioningParams,
-                            scanner = container.wifiScanner,
-                        )
-                    }
-                } else {
-                    FatisdaApp(container)
-                }
+                FatisdaApp(container)
             }
         }
     }
