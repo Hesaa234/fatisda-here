@@ -16,9 +16,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fatisdahere.app.data.BatasRuangan
 import com.fatisdahere.app.data.KalibrasiRuangan
 import com.fatisdahere.app.data.StatusRuangan
@@ -37,7 +35,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 

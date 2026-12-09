@@ -12,7 +12,6 @@ import com.fatisdahere.app.data.TitikUkur
 import com.fatisdahere.app.data.ruanganBawaan
 import com.fatisdahere.app.data.slugRuangan
 import com.fatisdahere.app.di.AppContainer
-import com.fatisdahere.app.positioning.OlahKalibrasi
 import com.fatisdahere.app.ui.components.*
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException

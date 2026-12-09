@@ -4,8 +4,6 @@ import com.fatisdahere.app.positioning.PositioningParams
 
 interface PositioningConfigRepository {
     suspend fun load(base: PositioningParams): PositioningParams?
-
-    suspend fun saveRoom(roomId: String, rssiMin: Int, distanceMax: Double)
 }
 
 fun terapkanConfig(base: PositioningParams, data: Map<String, Any?>): PositioningParams {

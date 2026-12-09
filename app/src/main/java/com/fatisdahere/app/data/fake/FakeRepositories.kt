@@ -171,12 +171,6 @@ class FakeCourseRepository(private val db: FakeDatabase) : CourseRepository {
         if (idx >= 0) db.courses[idx] = course
     }
 
-    override suspend fun setStudents(courseId: String, studentIds: List<String>) {
-        simulasiJaringan()
-        val idx = db.courses.indexOfFirst { it.id == courseId }
-        if (idx >= 0) db.courses[idx] = db.courses[idx].copy(studentIds = studentIds.distinct())
-    }
-
     override suspend fun addStudent(courseId: String, studentId: String) {
         simulasiJaringan()
         val idx = db.courses.indexOfFirst { it.id == courseId }
@@ -208,11 +202,6 @@ class FakeCourseRepository(private val db: FakeDatabase) : CourseRepository {
 }
 
 class FakeSessionRepository(private val db: FakeDatabase) : SessionRepository {
-    override suspend fun openSessionsFor(courseIds: List<String>, nowMs: Long): List<AttendanceSession> {
-        simulasiJaringan()
-        return db.sessions.filter { it.courseId in courseIds && it.isOpen(nowMs) }
-    }
-
     override suspend fun sessionsOfCourse(courseId: String): List<AttendanceSession> {
         simulasiJaringan()
         return db.sessions.filter { it.courseId == courseId }.sortedBy { it.startAtMs }
@@ -252,11 +241,6 @@ class FakeSessionRepository(private val db: FakeDatabase) : SessionRepository {
 }
 
 class FakeAttendanceRepository(private val db: FakeDatabase) : AttendanceRepository {
-    override suspend fun hasAttended(sessionId: String, uid: String): Boolean {
-        simulasiJaringan()
-        return db.attendances.any { it.id == attendanceId(sessionId, uid) }
-    }
-
     override suspend fun save(attendance: Attendance, proof: Proof?): Result<Unit> {
         simulasiJaringan()
         if (db.attendances.any { it.id == attendance.id }) {

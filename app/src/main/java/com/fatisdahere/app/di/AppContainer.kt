@@ -8,9 +8,7 @@ import com.fatisdahere.app.data.AttendanceRepository
 import com.fatisdahere.app.data.AuthRepository
 import com.fatisdahere.app.data.CourseRepository
 import com.fatisdahere.app.data.FingerprintLoader
-import com.fatisdahere.app.data.KalibrasiLokal
 import com.fatisdahere.app.data.KalibrasiRepository
-import com.fatisdahere.app.data.KalibrasiRuangan
 import com.fatisdahere.app.data.KalibrasiRuanganRepository
 import com.fatisdahere.app.data.StatusRuangan
 import com.fatisdahere.app.data.gabungkanKalibrasi
@@ -38,7 +36,6 @@ import com.fatisdahere.app.data.firestore.FirestoreRoomRepository
 import com.fatisdahere.app.data.firestore.FirestoreSessionRepository
 import com.fatisdahere.app.data.firestore.FirestoreUserRepository
 import com.fatisdahere.app.positioning.FingerprintData
-import com.fatisdahere.app.positioning.KnnPositioningEngine
 import com.fatisdahere.app.positioning.PositioningParams
 import com.fatisdahere.app.sensing.AndroidWifiScanner
 import com.fatisdahere.app.sensing.MotionTracker
@@ -67,9 +64,6 @@ class AppContainer(context: Context) {
         private set
 
     private var paramsConfig: PositioningParams = PositioningParams.default()
-
-    val positioningEngine: KnnPositioningEngine
-        get() = KnnPositioningEngine(fingerprint, positioningParams)
 
     val positioningConfigRepository: PositioningConfigRepository by lazy {
         if (PAKAI_FIREBASE) FirestorePositioningConfigRepository() else FakePositioningConfigRepository()
@@ -104,13 +98,6 @@ class AppContainer(context: Context) {
         }
         return positioningParams
     }
-
-    suspend fun simpanParameterRuangan(roomId: String, rssiMin: Int, distanceMax: Double) {
-        positioningConfigRepository.saveRoom(roomId, rssiMin, distanceMax)
-        muatParameterKnn()
-    }
-
-    val kalibrasiLokal: KalibrasiLokal by lazy { KalibrasiLokal(appContext) }
 
     private val fakeDb by lazy { FakeDatabase() }
 

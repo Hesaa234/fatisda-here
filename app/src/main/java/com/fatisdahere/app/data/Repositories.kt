@@ -46,7 +46,6 @@ interface CourseRepository {
 
     suspend fun addCourse(course: Course): Course
     suspend fun updateCourse(course: Course)
-    suspend fun setStudents(courseId: String, studentIds: List<String>)
     suspend fun addStudent(courseId: String, studentId: String)
     suspend fun removeStudent(courseId: String, studentId: String)
 
@@ -54,7 +53,6 @@ interface CourseRepository {
 }
 
 interface SessionRepository {
-    suspend fun openSessionsFor(courseIds: List<String>, nowMs: Long): List<AttendanceSession>
     suspend fun sessionsOfCourse(courseId: String): List<AttendanceSession>
     suspend fun openSession(
         courseId: String,
@@ -71,8 +69,6 @@ interface SessionRepository {
 }
 
 interface AttendanceRepository {
-    suspend fun hasAttended(sessionId: String, uid: String): Boolean
-
     suspend fun save(attendance: Attendance, proof: Proof? = null): Result<Unit>
 
     suspend fun proofOf(sessionId: String, studentId: String): Proof?
