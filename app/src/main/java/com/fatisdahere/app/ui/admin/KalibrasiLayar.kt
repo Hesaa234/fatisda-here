@@ -552,7 +552,7 @@ fun LayarEdit(
 ) {
     var nama by remember(k.roomId) { mutableStateOf(k.name) }
     var konfirmasiHapus by remember { mutableStateOf(false) }
-    val bisaHapus = !k.bawaan && !dipakaiMatkul && k.status != StatusRuangan.AKTIF
+    val bisaHapus = !dipakaiMatkul && k.status != StatusRuangan.AKTIF
 
     if (konfirmasiHapus) ConfirmDialog(
         title = "Hapus ruangan?",
@@ -582,7 +582,6 @@ fun LayarEdit(
             }
             SectionCard("Hapus ruangan") {
                 when {
-                    k.bawaan -> HelperText("Ruangan bawaan aplikasi tidak bisa dihapus. Gunakan nonaktifkan.")
                     dipakaiMatkul -> HelperText("Masih dipakai mata kuliah. Pindahkan mata kuliahnya ke ruangan lain dulu.")
                     k.status == StatusRuangan.AKTIF -> HelperText("Nonaktifkan ruangan dulu sebelum menghapus.")
                     else -> HelperText("Penghapusan tidak bisa dibatalkan.")
