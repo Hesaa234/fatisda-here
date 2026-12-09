@@ -10,6 +10,10 @@ import com.fatisdahere.app.data.CourseRepository
 import com.fatisdahere.app.data.FingerprintLoader
 import com.fatisdahere.app.data.KalibrasiLokal
 import com.fatisdahere.app.data.KalibrasiRepository
+import com.fatisdahere.app.data.KalibrasiRuangan
+import com.fatisdahere.app.data.KalibrasiRuanganRepository
+import com.fatisdahere.app.data.StatusRuangan
+import com.fatisdahere.app.data.gabungkanKalibrasi
 import com.fatisdahere.app.data.PositioningConfigRepository
 import com.fatisdahere.app.data.RoomRepository
 import com.fatisdahere.app.data.SessionRepository
@@ -20,6 +24,7 @@ import com.fatisdahere.app.data.fake.FakeAuthRepository
 import com.fatisdahere.app.data.fake.FakeCourseRepository
 import com.fatisdahere.app.data.fake.FakeDatabase
 import com.fatisdahere.app.data.fake.FakeKalibrasiRepository
+import com.fatisdahere.app.data.fake.FakeKalibrasiRuanganRepository
 import com.fatisdahere.app.data.fake.FakePositioningConfigRepository
 import com.fatisdahere.app.data.fake.FakeRoomRepository
 import com.fatisdahere.app.data.fake.FakeSessionRepository
@@ -27,6 +32,7 @@ import com.fatisdahere.app.data.fake.FakeUserRepository
 import com.fatisdahere.app.data.firestore.FirestoreAttendanceRepository
 import com.fatisdahere.app.data.firestore.FirestoreCourseRepository
 import com.fatisdahere.app.data.firestore.FirestoreKalibrasiRepository
+import com.fatisdahere.app.data.firestore.FirestoreKalibrasiRuanganRepository
 import com.fatisdahere.app.data.firestore.FirestorePositioningConfigRepository
 import com.fatisdahere.app.data.firestore.FirestoreRoomRepository
 import com.fatisdahere.app.data.firestore.FirestoreSessionRepository
@@ -53,8 +59,17 @@ class AppContainer(context: Context) {
     }
 
     // ---------- Positioning (KNN) ----------
-    val fingerprint: FingerprintData by lazy { FingerprintLoader.load(appContext) }
-    val wifiScanner: AndroidWifiScanner by lazy { AndroidWifiScanner(appContext, fingerprint.ssid) }
+    /** Data bawaan aplikasi (assets/fingerprint_v1.json). */
+    val fingerprintBawaan: FingerprintData by lazy { FingerprintLoader.load(appContext) }
+
+    /**
+     * Fingerprint yang sedang berlaku: data bawaan digabung dengan ruangan hasil kalibrasi di Firestore
+     * (diperbarui oleh muatParameterKnn()). Berupa state Compose.
+     */
+    var fingerprint: FingerprintData by mutableStateOf(fingerprintBawaan)
+        private set
+
+    val wifiScanner: AndroidWifiScanner by lazy { AndroidWifiScanner(appContext, fingerprintBawaan.ssid) }
 
     /** PDR: hitung langkah dengan akselerometer selama scan. */
     val motionTracker: MotionTracker by lazy { MotionTracker(appContext) }
@@ -71,6 +86,8 @@ class AppContainer(context: Context) {
     var sumberParameter: String by mutableStateOf("bawaan kode")
         private set
 
+    private var paramsConfig: PositioningParams = PositioningParams.default()
+
     /** Engine dengan parameter yang sedang berlaku. */
     val positioningEngine: KnnPositioningEngine
         get() = KnnPositioningEngine(fingerprint, positioningParams)
@@ -84,19 +101,32 @@ class AppContainer(context: Context) {
      * parameter terakhir yang berhasil tetap dipakai, atau default() di kode.
      */
     suspend fun muatParameterKnn(): PositioningParams {
+        var sumber = sumberParameter
         try {
             val dariServer = positioningConfigRepository.load(PositioningParams.default())
             if (dariServer != null) {
-                positioningParams = dariServer
-                sumberParameter = "Firestore config/positioning"
+                paramsConfig = dariServer
+                sumber = "Firestore config/positioning"
             } else {
-                positioningParams = PositioningParams.default()
-                sumberParameter = "bawaan kode (config/positioning belum ada)"
+                paramsConfig = PositioningParams.default()
+                sumber = "bawaan kode (config/positioning belum ada)"
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // tetap pakai parameter terakhir
+        }
+        try {
+            val daftar = kalibrasiRuanganRepository.semuaAktif()
+            val (fp, params) = gabungkanKalibrasi(fingerprintBawaan, paramsConfig, daftar)
+            fingerprint = fp
+            positioningParams = params
+            if (daftar.any { it.status != StatusRuangan.DRAFT }) sumber += " + kalibrasi ruangan"
+            sumberParameter = sumber
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            sumberParameter = sumber
         }
         return positioningParams
     }
@@ -133,5 +163,9 @@ class AppContainer(context: Context) {
     }
     val kalibrasiRepository: KalibrasiRepository by lazy {
         if (PAKAI_FIREBASE) FirestoreKalibrasiRepository() else FakeKalibrasiRepository(fakeDb)
+    }
+
+    val kalibrasiRuanganRepository: KalibrasiRuanganRepository by lazy {
+        if (PAKAI_FIREBASE) FirestoreKalibrasiRuanganRepository() else FakeKalibrasiRuanganRepository(fakeDb)
     }
 }

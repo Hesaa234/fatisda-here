@@ -48,6 +48,10 @@ interface UserRepository {
 
 interface RoomRepository {
     suspend fun rooms(): List<Room>
+
+    suspend fun simpanRuangan(id: String, nama: String, mainApPrefix: String)
+
+    suspend fun hapusRuangan(id: String)
 }
 
 interface CourseRepository {
@@ -116,4 +120,14 @@ interface KalibrasiRepository {
     suspend fun saveTest(test: KnnTest): String
     suspend fun testsForRoom(roomId: String): List<KnnTest>
     suspend fun deleteTest(id: String)
+}
+
+interface KalibrasiRuanganRepository {
+    suspend fun semuaAktif(): List<KalibrasiRuangan>
+
+    suspend fun semuaLengkap(): List<KalibrasiRuangan>
+
+    suspend fun simpan(data: KalibrasiRuangan)
+
+    suspend fun hapus(roomId: String)
 }
