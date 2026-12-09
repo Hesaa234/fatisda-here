@@ -13,20 +13,11 @@ import com.fatisdahere.app.data.Role
 import com.fatisdahere.app.data.Room
 import java.util.Calendar
 
-/**
- * Data dummy di memori, bentuknya sama dengan koleksi Firestore (docs/ERD.md).
- * Semua perubahan (buka sesi, absen, tambah matkul, dst) hilang saat aplikasi ditutup.
- *
- * Akun demo (kata sandi apa saja, asal tidak kosong; domain email bebas):
- *   mahasiswa1 ... mahasiswa4, dosen1 ... dosen3, admin
- *
- * Jadwal sesi dibuat relatif terhadap waktu aplikasi dibuka, jadi selalu ada satu sesi
- * yang sedang berlangsung (WMC-A pertemuan 4, dosen1) untuk demo.
- */
 class FakeDatabase(nowMs: Long = System.currentTimeMillis()) {
 
     val users = mutableListOf<AppUser>()
     val rooms = mutableListOf<Room>()
+    val kalibrasiRuangan = mutableListOf<com.fatisdahere.app.data.KalibrasiRuangan>()
     val courses = mutableListOf<Course>()
     val sessions = mutableListOf<AttendanceSession>()
     val attendances = mutableListOf<Attendance>()
@@ -47,7 +38,6 @@ class FakeDatabase(nowMs: Long = System.currentTimeMillis()) {
             val n = i + 1
             users += AppUser("mhs$n", nama, "mahasiswa$n@fatisda.demo", Role.MAHASISWA, nim = "M0523%03d".format(n))
         }
-        // Mahasiswa tambahan tanpa akun login, supaya daftar peserta tidak terlalu sepi.
         val tambahan = listOf(
             "Eko Prasetyo", "Fitri Handayani", "Gilang Ramadhan", "Hana Safitri", "Irfan Maulana",
             "Jihan Aulia", "Kevin Wijaya", "Laila Nurhaliza", "Muhammad Rizky", "Nadia Putri",
@@ -79,7 +69,6 @@ class FakeDatabase(nowMs: Long = System.currentTimeMillis()) {
         courses += Course("basdat-a", "BASDAT-A", "Basis Data", "dsn3", "b4-05", mhs(1, 4, 5, 6, 7, 8, 9, 10, 11, 12))
     }
 
-    /** Jam tertentu pada (hari ini + offsetHari). */
     private fun at(nowMs: Long, offsetHari: Int, jam: Int, menit: Int): Long =
         Calendar.getInstance().apply {
             timeInMillis = nowMs
@@ -91,7 +80,6 @@ class FakeDatabase(nowMs: Long = System.currentTimeMillis()) {
         }.timeInMillis
 
     private fun seedSessionsAndAttendances(nowMs: Long) {
-        // courseId -> (hari pertemuan lampau relatif hari ini, jam mulai, menit mulai)
         val jadwal = mapOf(
             "wmc-a" to Triple(listOf(-21, -14, -7), 13, 0),
             "jarkom-a" to Triple(listOf(-20, -13, -6), 8, 0),
@@ -118,12 +106,10 @@ class FakeDatabase(nowMs: Long = System.currentTimeMillis()) {
             }
         }
 
-        // Sesi yang sedang berlangsung untuk demo: WMC-A pertemuan 4, mulai 30 menit lalu.
         val wmc = courses.first { it.id == "wmc-a" }
         val start = nowMs - 30 * 60 * 1000L
         val live = AttendanceSession("wmc-a-p4", wmc.id, wmc.lecturerId, wmc.roomId, start, start + duaJam)
         sessions += live
-        // mahasiswa1-4 sengaja belum absen supaya bisa dicoba saat demo.
         wmc.studentIds.forEachIndexed { i, uid ->
             if (i >= 4 && i % 3 != 0) {
                 attendances += Attendance(
@@ -135,7 +121,6 @@ class FakeDatabase(nowMs: Long = System.currentTimeMillis()) {
         }
     }
 
-    /** Pola dummy: sebagian besar hadir, beberapa izin/sakit, beberapa alpa (tanpa dokumen). */
     private fun seedAttendances(course: Course, session: AttendanceSession, meeting: Int) {
         course.studentIds.forEachIndexed { i, uid ->
             val status = when ((i * 3 + meeting * 5) % 10) {

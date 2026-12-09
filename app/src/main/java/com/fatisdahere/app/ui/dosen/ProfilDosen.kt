@@ -4,7 +4,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+<<<<<<< HEAD
 import com.fatisdahere.app.ui.components.FatisdaTopBar
+=======
+import com.fatisdahere.app.ui.components.HeaderGradien
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
 import com.fatisdahere.app.ui.components.ProfileContent
 import com.fatisdahere.app.ui.theme.FatisdaTheme
 import com.fatisdahere.app.ui.theme.PageBackground
@@ -19,7 +23,11 @@ fun ProfilDosen(
 ) {
     Scaffold(
         modifier,
+<<<<<<< HEAD
         topBar = { FatisdaTopBar(nama, onBack = onBack) },
+=======
+        topBar = { HeaderGradien(judul = "Profil", subjudul = nama, onBack = onBack) },
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
         containerColor = PageBackground
     ) { padding ->
         ProfileContent(

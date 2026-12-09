@@ -10,6 +10,8 @@ import com.fatisdahere.app.data.AuthRepository
 import com.fatisdahere.app.data.Course
 import com.fatisdahere.app.data.CourseRepository
 import com.fatisdahere.app.data.KalibrasiRepository
+import com.fatisdahere.app.data.KalibrasiRuangan
+import com.fatisdahere.app.data.KalibrasiRuanganRepository
 import com.fatisdahere.app.data.KnnTest
 import com.fatisdahere.app.data.NewAccount
 import com.fatisdahere.app.data.PresenceStatus
@@ -22,13 +24,6 @@ import com.fatisdahere.app.data.UserRepository
 import com.fatisdahere.app.data.attendanceId
 import kotlinx.coroutines.delay
 
-/*
- * Versi dummy dari semua repository. Perilakunya dibuat mirip Firestore
- * (misalnya absen dua kali di sesi yang sama ditolak) supaya saat ditukar ke Firebase
- * tidak ada kejutan di layar.
- */
-
-/** Jeda kecil supaya indikator loading di layar ikut teruji. */
 private suspend fun simulasiJaringan() = delay(250)
 
 class FakeAuthRepository(private val db: FakeDatabase) : AuthRepository {
@@ -37,7 +32,6 @@ class FakeAuthRepository(private val db: FakeDatabase) : AuthRepository {
         if (email.isBlank() || password.isBlank()) {
             return Result.failure(IllegalArgumentException("Email dan kata sandi wajib diisi."))
         }
-        // Domain email bebas: yang dicocokkan hanya bagian sebelum "@" (mahasiswa1, dosen1, admin, ...).
         val nama = email.trim().substringBefore('@').lowercase()
         val user = db.users.firstOrNull { it.email.substringBefore('@').lowercase() == nama }
             ?: return Result.failure(IllegalArgumentException("Akun tidak ditemukan. Coba mahasiswa1, dosen1, atau admin."))
@@ -45,6 +39,13 @@ class FakeAuthRepository(private val db: FakeDatabase) : AuthRepository {
     }
 
     override suspend fun signOut() {}
+
+    override suspend fun currentUser(): AppUser? = null
+
+    override suspend fun sendPasswordReset(email: String): Result<Unit> {
+        simulasiJaringan()
+        return Result.success(Unit)
+    }
 }
 
 class FakeUserRepository(private val db: FakeDatabase) : UserRepository {
@@ -84,12 +85,56 @@ class FakeUserRepository(private val db: FakeDatabase) : UserRepository {
         db.users += user
         return Result.success(user)
     }
+
+    override suspend fun updateUser(user: AppUser) {
+        simulasiJaringan()
+        val idx = db.users.indexOfFirst { it.uid == user.uid }
+        if (idx >= 0) db.users[idx] = user
+    }
 }
 
 class FakeRoomRepository(private val db: FakeDatabase) : RoomRepository {
     override suspend fun rooms(): List<Room> {
         simulasiJaringan()
         return db.rooms.toList()
+    }
+
+    override suspend fun simpanRuangan(id: String, nama: String, mainApPrefix: String) {
+        simulasiJaringan()
+        val index = db.rooms.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            db.rooms[index] = db.rooms[index].copy(name = nama, mainApPrefix = mainApPrefix)
+        } else {
+            db.rooms += Room(id, nama, "", 0, mainApPrefix)
+        }
+    }
+
+    override suspend fun hapusRuangan(id: String) {
+        simulasiJaringan()
+        db.rooms.removeAll { it.id == id }
+    }
+}
+
+class FakeKalibrasiRuanganRepository(private val db: FakeDatabase) : KalibrasiRuanganRepository {
+    override suspend fun semuaAktif(): List<KalibrasiRuangan> {
+        simulasiJaringan()
+        return db.kalibrasiRuangan.map { it.copy(draft = null) }
+    }
+
+    override suspend fun semuaLengkap(): List<KalibrasiRuangan> {
+        simulasiJaringan()
+        return db.kalibrasiRuangan.toList()
+    }
+
+    override suspend fun simpan(data: KalibrasiRuangan) {
+        simulasiJaringan()
+        val index = db.kalibrasiRuangan.indexOfFirst { it.roomId == data.roomId }
+        if (index >= 0) db.kalibrasiRuangan[index] = data else db.kalibrasiRuangan += data
+    }
+
+    override suspend fun hapus(roomId: String) {
+        simulasiJaringan()
+        db.kalibrasiRuangan.removeAll { it.roomId == roomId }
     }
 }
 
@@ -151,6 +196,15 @@ class FakeCourseRepository(private val db: FakeDatabase) : CourseRepository {
             db.courses[idx] = db.courses[idx].copy(studentIds = list)
         }
     }
+
+    override suspend fun deleteCourse(courseId: String) {
+        simulasiJaringan()
+        val sesi = db.sessions.filter { it.courseId == courseId }.map { it.id }.toSet()
+        db.courses.removeAll { it.id == courseId }
+        db.sessions.removeAll { it.id in sesi }
+        db.attendances.removeAll { it.sessionId in sesi }
+        db.proofs.removeAll { it.sessionId in sesi }
+    }
 }
 
 class FakeSessionRepository(private val db: FakeDatabase) : SessionRepository {
@@ -186,6 +240,15 @@ class FakeSessionRepository(private val db: FakeDatabase) : SessionRepository {
         val idx = db.sessions.indexOfFirst { it.id == sessionId }
         if (idx >= 0) db.sessions[idx] = db.sessions[idx].copy(closedAtMs = nowMs)
     }
+
+    override suspend fun deleteSession(sessionId: String) {
+        simulasiJaringan()
+        db.sessions.removeAll { it.id == sessionId }
+        db.attendances.removeAll { it.sessionId == sessionId }
+        db.proofs.removeAll { it.sessionId == sessionId }
+    }
+
+    override fun listenSessions(courseIds: List<String>, onChange: (List<AttendanceSession>) -> Unit): () -> Unit = {}
 }
 
 class FakeAttendanceRepository(private val db: FakeDatabase) : AttendanceRepository {

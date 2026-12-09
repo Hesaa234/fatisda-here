@@ -29,12 +29,32 @@ fun BerandaDosen(
 ) {
     Scaffold(
         modifier,
+<<<<<<< HEAD
         topBar = { FatisdaTopBar(username, onProfileClick) },
+=======
+        topBar = {
+            HeaderGradien(
+                judul = "Halo, ${username.trim().substringBefore(' ').ifBlank { username }}",
+                subjudul = "Dosen · FATISDA Here",
+                userName = username,
+                onUserClick = onProfileClick
+            ) {
+                StatistikHeader(
+                    listOf(
+                        "${daftarMatkul.size}" to "Mata Kuliah",
+                        "${daftarMatkul.sumOf { it.jumlahPeserta }}" to "Peserta",
+                        (if (sesiAktif != null) "1" else "0") to "Sesi Aktif"
+                    )
+                )
+            }
+        },
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
         containerColor = PageBackground
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
+<<<<<<< HEAD
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (sesiAktif != null) item {
@@ -60,6 +80,25 @@ fun BerandaDosen(
             item { SectionTitle("Mata Kuliah Saya") }
             item { SecondaryButton("+ Tambah Mata Kuliah", onTambahMatkul) }
             if (daftarMatkul.isEmpty()) item { HelperText("Belum ada mata kuliah.") }
+=======
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (sesiAktif != null) item {
+                KartuSesiAktif(
+                    judul = sesiAktif.judul,
+                    keterangan = "Sesi sedang berlangsung",
+                    tombol = "Pantau Sesi",
+                    onClick = onPantauSesi,
+                    baris = listOf(
+                        "${sesiAktif.waktu} · ${sesiAktif.ruang}",
+                        "Hadir ${sesiAktif.hadir} dari ${sesiAktif.totalMahasiswa} mahasiswa"
+                    )
+                )
+            }
+            item { SectionTitle("Mata Kuliah Saya") }
+            item { SecondaryButton("+ Tambah Mata Kuliah", onTambahMatkul) }
+            if (daftarMatkul.isEmpty()) item { KartuKosong("Belum ada mata kuliah.") }
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
             items(daftarMatkul) { matkul -> MatkulCard(matkul) { onMatkulClick(matkul) } }
         }
     }
@@ -67,7 +106,11 @@ fun BerandaDosen(
 
 @Composable
 private fun MatkulCard(matkul: MataKuliah, onClick: () -> Unit) {
+<<<<<<< HEAD
     ItemCard(onClick = onClick) {
+=======
+    ItemCard(onClick = onClick, inisial = matkul.kode) {
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ItemTitle(matkul.judul)
             ItemSubtitle("${matkul.jumlahPeserta} peserta")

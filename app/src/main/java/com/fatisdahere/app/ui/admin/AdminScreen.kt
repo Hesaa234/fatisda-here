@@ -7,6 +7,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,18 +25,12 @@ import com.fatisdahere.app.data.Role
 import com.fatisdahere.app.ui.components.*
 import com.fatisdahere.app.ui.theme.*
 
-/*
- * Layar-layar halaman admin. Alur dan datanya diatur di AdminApp.kt.
- */
-
-// ---------- Model tampilan ----------
-
 data class AkunUi(
     val uid: String,
     val nama: String,
     val email: String,
     val role: Role,
-    val nomorInduk: String? // NIM untuk mahasiswa, NIP untuk dosen
+    val nomorInduk: String?
 )
 
 data class MatkulAdminUi(
@@ -62,8 +58,6 @@ private fun warnaRole(role: Role) = when (role) {
     Role.ADMIN -> UnsNavy
 }
 
-// ---------- Beranda admin ----------
-
 @Composable
 fun BerandaAdmin(
     username: String,
@@ -73,39 +67,39 @@ fun BerandaAdmin(
     onAkun: () -> Unit,
     onMatkul: () -> Unit,
     onRuangan: () -> Unit,
-    onProfileClick: () -> Unit,
-    onTesKnn: () -> Unit = {}
+    onProfileClick: () -> Unit
 ) {
     Scaffold(
-        topBar = { FatisdaTopBar(username, onProfileClick) },
+        topBar = {
+            HeaderGradien(judul = "Panel Admin", subjudul = "Halo, $username", userName = username, onUserClick = onProfileClick) {
+                StatistikHeader(listOf("$jumlahAkun" to "Akun", "$jumlahMatkul" to "Mata Kuliah", "$jumlahRuangan" to "Ruangan"))
+            }
+        },
         containerColor = PageBackground
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { SectionTitle("Panel Admin") }
             item { MenuCard("Akun", "$jumlahAkun akun mahasiswa, dosen, dan admin", onAkun) }
             item { MenuCard("Mata Kuliah", "$jumlahMatkul mata kuliah · atur dosen dan peserta", onMatkul) }
-            item { MenuCard("Ruangan", "$jumlahRuangan ruangan dengan data fingerprint", onRuangan) }
-            item { MenuCard("Tes KNN & Kalibrasi", "Uji posisi di tiap ruangan, setel batas, rekap akurasi", onTesKnn) }
+            item { MenuCard("Kalibrasi Ruangan", "$jumlahRuangan ruangan · tambah ruangan baru, ukur titik, setel batas", onRuangan) }
         }
     }
 }
 
 @Composable
 private fun MenuCard(judul: String, keterangan: String, onClick: () -> Unit) {
-    ItemCard(onClick = onClick) {
+    ItemCard(onClick = onClick, inisial = judul.take(1)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(judul, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = UnsNavy)
+            Text(judul, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = UnsNavy)
             ItemSubtitle(keterangan)
         }
-        Text("›", fontSize = 28.sp, color = UnsBlue)
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = UnsBlue)
     }
 }
-
-// ---------- Akun ----------
 
 private val FilterRole = listOf<Role?>(null, Role.MAHASISWA, Role.DOSEN, Role.ADMIN)
 
@@ -116,7 +110,8 @@ fun DaftarAkun(
     onTambah: () -> Unit,
     onBack: () -> Unit,
     onProfileClick: () -> Unit,
-    pesan: String? = null
+    pesan: String? = null,
+    onAkunClick: (AkunUi) -> Unit = {}
 ) {
     var filter by remember { mutableStateOf<Role?>(null) }
     var cari by remember { mutableStateOf("") }
@@ -127,16 +122,16 @@ fun DaftarAkun(
     }
 
     Scaffold(
-        topBar = { FatisdaTopBar(username, onProfileClick, onBack) },
+        topBar = { HeaderHalaman("Akun", "Kelola akun mahasiswa, dosen, dan admin", username, onProfileClick, onBack) },
         containerColor = PageBackground
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                SectionCard("Akun") {
+                SectionCard {
                     PrimaryButton("+ Tambah Akun", onTambah)
                     if (pesan != null) HelperText(pesan, color = StatusSuccess)
                     AppTextField(cari, { cari = it }, "Cari nama, email, NIM/NIP")
@@ -146,12 +141,12 @@ fun DaftarAkun(
                         options = FilterRole.map { it?.let(::labelRole) ?: "Semua" },
                         onSelect = { filter = FilterRole[it] }
                     )
-                    HelperText("${tampil.size} akun")
+                    HelperText("${tampil.size} akun · tekan akun untuk mengubah data atau reset kata sandi")
                 }
             }
-            if (tampil.isEmpty()) item { HelperText("Tidak ada akun yang cocok.") }
+            if (tampil.isEmpty()) item { KartuKosong("Tidak ada akun yang cocok.") }
             items(tampil) { a ->
-                ItemCard {
+                ItemCard(onClick = { onAkunClick(a) }, inisial = a.nama, warnaInisial = warnaRole(a.role)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ItemTitle(a.nama)
                         ItemSubtitle(a.email)
@@ -174,7 +169,9 @@ fun FormAkun(
     errorMessage: String?,
     onSimpan: (NewAccount) -> Unit,
     onBack: () -> Unit,
-    onProfileClick: () -> Unit
+    onProfileClick: () -> Unit,
+    nimTerpakai: List<String> = emptyList(),
+    nipTerpakai: List<String> = emptyList()
 ) {
     var nama by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -187,10 +184,25 @@ fun FormAkun(
         Role.DOSEN -> "NIP"
         Role.ADMIN -> null
     }
-    val bisaSimpan = !isLoading && nama.isNotBlank() && email.isNotBlank() && sandi.length >= 6
+
+    val emailValid = POLA_EMAIL.matches(email.trim())
+
+    val nomorTrim = nomor.trim()
+    val nomorDipakai = when (role) {
+        Role.MAHASISWA -> nimTerpakai.any { it.equals(nomorTrim, ignoreCase = true) }
+        Role.DOSEN -> nipTerpakai.any { it.equals(nomorTrim, ignoreCase = true) }
+        Role.ADMIN -> false
+    }
+
+    val nomorValid = when (role) {
+        Role.MAHASISWA, Role.DOSEN -> nomorTrim.isNotBlank() && !nomorDipakai
+        Role.ADMIN -> true
+    }
+
+    val bisaSimpan = !isLoading && nama.isNotBlank() && emailValid && sandi.length >= 6 && nomorValid
 
     Scaffold(
-        topBar = { FatisdaTopBar(username, onProfileClick, onBack) },
+        topBar = { HeaderHalaman("Tambah Akun", "Buat akun baru", username, onProfileClick, onBack) },
         containerColor = PageBackground
     ) { padding ->
         Column(
@@ -200,14 +212,20 @@ fun FormAkun(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            SectionCard("Tambah Akun") {
+            SectionCard {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FieldLabel("Peran")
                     SelectField(
                         value = labelRole(role),
                         placeholder = "Pilih peran",
                         options = PilihanRole.map(::labelRole),
-                        onSelect = { role = PilihanRole[it] }
+                        onSelect = {
+                            val peranBaru = PilihanRole[it]
+                            if (role != peranBaru) {
+                                role = peranBaru
+                                nomor = ""
+                            }
+                        }
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -217,7 +235,12 @@ fun FormAkun(
                 if (labelNomor != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         FieldLabel(labelNomor)
-                        AppTextField(nomor, { nomor = it }, if (role == Role.MAHASISWA) "contoh: M0523001" else "contoh: 198001012005011001")
+                        AppTextField(
+                            nomor,
+                            { nomor = it },
+                            if (role == Role.MAHASISWA) "contoh: M0523001" else "contoh: 198001012005011001"
+                        )
+                        if (nomorDipakai) ErrorText("$labelNomor sudah terdaftar.")
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -228,9 +251,11 @@ fun FormAkun(
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("nama@student.uns.ac.id") },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = BentukField,
+                        colors = warnaField(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
                     )
+                    if (email.isNotBlank() && !emailValid) ErrorText("Format email tidak valid, contoh: nama@student.uns.ac.id")
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FieldLabel("Kata Sandi Awal")
@@ -240,7 +265,8 @@ fun FormAkun(
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("minimal 6 karakter") },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = BentukField,
+                        colors = warnaField(),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                     )
@@ -252,12 +278,12 @@ fun FormAkun(
                     onClick = {
                         onSimpan(
                             NewAccount(
-                                name = nama,
-                                email = email,
+                                name = nama.trim(),
+                                email = email.trim(),
                                 password = sandi,
                                 role = role,
-                                nim = nomor.takeIf { role == Role.MAHASISWA },
-                                nip = nomor.takeIf { role == Role.DOSEN }
+                                nim = nomorTrim.takeIf { role == Role.MAHASISWA },
+                                nip = nomorTrim.takeIf { role == Role.DOSEN }
                             )
                         )
                     },
@@ -268,7 +294,98 @@ fun FormAkun(
     }
 }
 
-// ---------- Mata kuliah ----------
+private val POLA_EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+
+@Composable
+fun EditAkun(
+    username: String,
+    akun: AkunUi,
+    nomorTerpakai: List<String>,
+    isLoading: Boolean,
+    errorMessage: String?,
+    pesan: String?,
+    onSimpan: (nama: String, nomor: String?) -> Unit,
+    onKirimResetSandi: () -> Unit,
+    onBack: () -> Unit,
+    onProfileClick: () -> Unit
+) {
+    var nama by remember(akun.uid) { mutableStateOf(akun.nama) }
+    var nomor by remember(akun.uid) { mutableStateOf(akun.nomorInduk.orEmpty()) }
+    var konfirmasiReset by remember { mutableStateOf(false) }
+
+    val labelNomor = when (akun.role) {
+        Role.MAHASISWA -> "NIM"
+        Role.DOSEN -> "NIP"
+        Role.ADMIN -> null
+    }
+    val nomorTrim = nomor.trim()
+    val nomorDipakai = labelNomor != null &&
+        !nomorTrim.equals(akun.nomorInduk.orEmpty(), ignoreCase = true) &&
+        nomorTerpakai.any { it.equals(nomorTrim, ignoreCase = true) }
+    val nomorValid = labelNomor == null || (nomorTrim.isNotBlank() && !nomorDipakai)
+    val berubah = nama.trim() != akun.nama || (labelNomor != null && nomorTrim != akun.nomorInduk.orEmpty())
+    val bisaSimpan = !isLoading && nama.isNotBlank() && nomorValid && berubah
+
+    Scaffold(
+        topBar = { HeaderHalaman("Edit Akun", akun.nama, username, onProfileClick, onBack) },
+        containerColor = PageBackground
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            SectionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        FieldLabel("Email (untuk login)")
+                        Text(akun.email, fontSize = 15.sp, color = TextPrimary)
+                    }
+                    StatusPill(labelRole(akun.role), warnaRole(akun.role))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FieldLabel("Nama Lengkap")
+                    AppTextField(nama, { nama = it }, "contoh: Andi Pratama")
+                }
+                if (labelNomor != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FieldLabel(labelNomor)
+                        AppTextField(nomor, { nomor = it }, if (akun.role == Role.MAHASISWA) "contoh: M0523001" else "contoh: 198001012005011001")
+                        if (nomorDipakai) ErrorText("$labelNomor sudah dipakai akun lain.")
+                        if (nomorTrim.isBlank()) ErrorText("$labelNomor wajib diisi.")
+                    }
+                }
+                if (errorMessage != null) ErrorText(errorMessage)
+                if (pesan != null) HelperText(pesan, color = StatusSuccess)
+                PrimaryButton(
+                    if (isLoading) "Menyimpan..." else "Simpan Perubahan",
+                    onClick = { onSimpan(nama.trim(), nomorTrim.takeIf { labelNomor != null }) },
+                    enabled = bisaSimpan
+                )
+            }
+            SectionCard("Kata Sandi") {
+                HelperText(
+                    "Admin tidak bisa melihat kata sandi. Kalau pemilik akun lupa, kirim email reset: " +
+                        "pemilik akun membuat kata sandi baru lewat tautan di email ${akun.email}."
+                )
+                SecondaryButton("Kirim Email Reset Kata Sandi", { konfirmasiReset = true }, enabled = !isLoading)
+            }
+        }
+    }
+
+    if (konfirmasiReset) {
+        ConfirmDialog(
+            title = "Kirim email reset?",
+            text = "Tautan untuk membuat kata sandi baru dikirim ke ${akun.email}.",
+            confirmText = "Kirim",
+            danger = false,
+            onConfirm = {
+                konfirmasiReset = false
+                onKirimResetSandi()
+            },
+            onDismiss = { konfirmasiReset = false }
+        )
+    }
+}
 
 @Composable
 fun DaftarMatkulAdmin(
@@ -277,26 +394,28 @@ fun DaftarMatkulAdmin(
     onTambah: () -> Unit,
     onMatkulClick: (MatkulAdminUi) -> Unit,
     onBack: () -> Unit,
-    onProfileClick: () -> Unit
+    onProfileClick: () -> Unit,
+    pesan: String? = null
 ) {
     Scaffold(
-        topBar = { FatisdaTopBar(username, onProfileClick, onBack) },
+        topBar = { HeaderHalaman("Mata Kuliah", "Kelola mata kuliah", username, onProfileClick, onBack) },
         containerColor = PageBackground
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                SectionCard("Mata Kuliah") {
+                SectionCard {
                     PrimaryButton("+ Tambah Mata Kuliah", onTambah)
+                    if (pesan != null) HelperText(pesan, color = StatusSuccess)
                     HelperText("Pilih mata kuliah untuk mengubah dosen, ruangan, atau peserta.")
                 }
             }
-            if (matkul.isEmpty()) item { HelperText("Belum ada mata kuliah.") }
+            if (matkul.isEmpty()) item { KartuKosong("Belum ada mata kuliah.") }
             items(matkul) { m ->
-                ItemCard(onClick = { onMatkulClick(m) }) {
+                ItemCard(onClick = { onMatkulClick(m) }, inisial = m.kode) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ItemTitle(m.judul)
                         ItemSubtitle(m.dosen)
@@ -310,16 +429,12 @@ fun DaftarMatkulAdmin(
     }
 }
 
-/**
- * Form tambah/edit mata kuliah oleh admin (bisa memilih dosen pengampu).
- * onKelolaPeserta null = mode tambah (tombol peserta disembunyikan).
- */
 @Composable
 fun FormMatkulAdmin(
     username: String,
     judul: String,
-    daftarDosen: List<Pair<String, String>>, // uid, nama
-    daftarRuangan: List<Pair<String, String>>, // id, nama
+    daftarDosen: List<Pair<String, String>>,
+    daftarRuangan: List<Pair<String, String>>,
     kodeTerpakai: List<String>,
     onSimpan: (kode: String, nama: String, dosenId: String, ruanganId: String) -> Unit,
     onBack: () -> Unit,
@@ -328,18 +443,22 @@ fun FormMatkulAdmin(
     namaAwal: String = "",
     dosenAwal: String? = null,
     ruanganAwal: String? = null,
-    onKelolaPeserta: (() -> Unit)? = null
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onKelolaPeserta: (() -> Unit)? = null,
+    onHapus: (() -> Unit)? = null
 ) {
+    var konfirmasiHapus by remember { mutableStateOf(false) }
     var kode by remember { mutableStateOf(kodeAwal) }
     var nama by remember { mutableStateOf(namaAwal) }
     var dosenId by remember { mutableStateOf(dosenAwal) }
     var ruanganId by remember { mutableStateOf(ruanganAwal) }
 
     val kodeDipakai = kodeTerpakai.any { it.equals(kode.trim(), ignoreCase = true) }
-    val bisaSimpan = kode.isNotBlank() && nama.isNotBlank() && dosenId != null && ruanganId != null && !kodeDipakai
+    val bisaSimpan = !isLoading && kode.isNotBlank() && nama.isNotBlank() && dosenId != null && ruanganId != null && !kodeDipakai
 
     Scaffold(
-        topBar = { FatisdaTopBar(username, onProfileClick, onBack) },
+        topBar = { HeaderHalaman(judul, "Isi data mata kuliah", username, onProfileClick, onBack) },
         containerColor = PageBackground
     ) { padding ->
         Column(
@@ -350,7 +469,7 @@ fun FormMatkulAdmin(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            SectionCard(judul) {
+            SectionCard {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FieldLabel("Kode Mata Kuliah")
                     AppTextField(kode, { kode = it }, "contoh: WMC-A")
@@ -380,8 +499,9 @@ fun FormMatkulAdmin(
                         emptyText = "Belum ada data ruangan"
                     )
                 }
+                if (errorMessage != null) ErrorText(errorMessage)
                 PrimaryButton(
-                    "Simpan",
+                    if (isLoading) "Menyimpan..." else "Simpan",
                     onClick = {
                         val d = dosenId
                         val r = ruanganId
@@ -393,11 +513,25 @@ fun FormMatkulAdmin(
             if (onKelolaPeserta != null) {
                 SecondaryButton("Kelola Peserta", onKelolaPeserta)
             }
+            if (onHapus != null) {
+                DangerButton("Hapus Mata Kuliah", { konfirmasiHapus = true })
+            }
         }
     }
+    if (konfirmasiHapus && onHapus != null) {
+        ConfirmDialog(
+            title = "Hapus mata kuliah ini?",
+            text = "Mata kuliah $namaAwal beserta SEMUA pertemuan, data kehadiran, dan foto bukti izin/sakit " +
+                "akan dihapus permanen dan tidak bisa dikembalikan.",
+            confirmText = "Hapus",
+            onConfirm = {
+                konfirmasiHapus = false
+                onHapus()
+            },
+            onDismiss = { konfirmasiHapus = false }
+        )
+    }
 }
-
-// ---------- Ruangan ----------
 
 @Composable
 fun DaftarRuangan(
@@ -407,39 +541,37 @@ fun DaftarRuangan(
     onProfileClick: () -> Unit
 ) {
     Scaffold(
-        topBar = { FatisdaTopBar(username, onProfileClick, onBack) },
+        topBar = { HeaderHalaman("Ruangan", "Data ruangan hasil kalibrasi", username, onProfileClick, onBack) },
         containerColor = PageBackground
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                SectionCard("Ruangan") {
+                SectionCard {
                     HelperText(
                         "Ruangan dibuat dari hasil kalibrasi fingerprint, jadi tidak ditambah dari aplikasi. " +
                             "Data diubah lewat Firebase Console (koleksi rooms)."
                     )
                 }
             }
-            if (ruangan.isEmpty()) item { HelperText("Belum ada data ruangan.") }
+            if (ruangan.isEmpty()) item { KartuKosong("Belum ada data ruangan.") }
             items(ruangan) { r ->
-                ItemCard {
+                ItemCard(inisial = r.nama) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ItemTitle(r.nama)
                         ItemSubtitle(r.lokasi)
                         ItemSubtitle("AP utama: ${r.apUtama}")
                     }
                     Spacer(Modifier.width(12.dp))
-                    Text(r.id, fontSize = 12.sp, color = TextPrimary.copy(alpha = 0.6f), textAlign = TextAlign.End)
+                    Text(r.id, fontSize = 12.sp, color = TextMuted, textAlign = TextAlign.End)
                 }
             }
         }
     }
 }
-
-// ---------- Preview ----------
 
 @Preview(showBackground = true)
 @Composable

@@ -4,16 +4,11 @@ import kotlin.math.sqrt
 
 data class RoomParams(val mainApPrefix: String, val rssiMin: Int, val distanceMax: Double)
 
-/**
- * Parameter KNN. Nilai di default() dipakai kalau Firestore config/positioning tidak bisa dibaca;
- * kalau ada, nilai di Firestore menimpanya (lihat data/PositioningConfigRepository).
- */
 data class PositioningParams(
     val k: Int,
     val minValidScans: Int,
     val maxDisplacementM: Double,
     val rooms: Map<String, RoomParams>,
-    /** Minimal BSSID yang dikenal fingerprint dalam satu scan; kurang dari ini scan tidak dinilai. */
     val minKnownBssids: Int = 3,
 ) {
     companion object {
@@ -24,7 +19,6 @@ data class PositioningParams(
             minKnownBssids = 3,
             rooms = mapOf(
                 "lab2-upt" to RoomParams("d0:15:a6:d6:7b", -75, 33.0),
-                // 18 -> 30: dengan 18 hampir semua absen di dalam LT 3 gagal di lapis 2 (jarak), lihat uji 31 Okt
                 "lab-upt-lt3" to RoomParams("d0:15:a6:d6:67", -75, 30.0),
                 "b4-05" to RoomParams("d0:15:a6:d6:ba", -75, 33.0),
             ),
@@ -36,9 +30,7 @@ data class Neighbor(val roomId: String, val label: String, val distance: Double)
 
 data class ScanEvaluation(
     val verdict: ScanVerdict,
-    /** false = scan basi (tidak ada data baru dari Android). */
     val fresh: Boolean,
-    /** Jumlah BSSID berbeda di scan ini yang ada di fingerprint. */
     val knownBssids: Int,
     val enoughBssids: Boolean,
     val strongest: WifiReading?,
@@ -98,7 +90,6 @@ class KnnPositioningEngine(
         val roomMajority = neighbors.count { it.roomId == targetRoomId } * 2 > params.k
         val distanceOk = avgDistance <= room.distanceMax
 
-        // Urutan alasan: data tidak layak dulu (basi / terlalu sedikit), lalu lapis 1, lalu lapis 2
         val reason = when {
             !scan.fresh -> RejectReason.STALE_SCAN
             !enoughBssids -> RejectReason.FEW_BSSID

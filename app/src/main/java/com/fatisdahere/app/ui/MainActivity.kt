@@ -4,7 +4,10 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
@@ -15,10 +18,13 @@ import com.fatisdahere.app.data.Role
 import com.fatisdahere.app.di.AppContainer
 import com.fatisdahere.app.ui.admin.AdminApp
 import com.fatisdahere.app.ui.auth.LoginScreen
+import com.fatisdahere.app.ui.components.FatisdaTopBar
+import com.fatisdahere.app.ui.components.LoadingContent
 import com.fatisdahere.app.ui.debug.DebugPositioningScreen
 import com.fatisdahere.app.ui.dosen.DosenApp
 import com.fatisdahere.app.ui.mahasiswa.MahasiswaApp
 import com.fatisdahere.app.ui.theme.FatisdaTheme
+import com.fatisdahere.app.ui.theme.PageBackground
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -28,7 +34,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             FatisdaTheme {
-                // true = buka layar debug positioning (X-01), melewati login
                 val modeDebug = false
 
                 if (modeDebug) {
@@ -48,7 +53,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** AppUser bukan Parcelable, jadi disimpan sebagai daftar string agar selamat dari recreate Activity. */
 private val AppUserSaver = listSaver<AppUser?, String>(
     save = { u ->
         if (u == null) emptyList()
@@ -63,7 +67,6 @@ private val AppUserSaver = listSaver<AppUser?, String>(
     }
 )
 
-/** Login, lalu arahkan ke halaman sesuai role akun. */
 @Composable
 private fun FatisdaApp(container: AppContainer) {
     var user by rememberSaveable(stateSaver = AppUserSaver) { mutableStateOf<AppUser?>(null) }
@@ -71,7 +74,22 @@ private fun FatisdaApp(container: AppContainer) {
     var password by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var memulihkan by rememberSaveable { mutableStateOf(user == null) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        if (memulihkan) {
+            if (user == null) user = container.authRepository.currentUser()
+            memulihkan = false
+        }
+    }
+
+    if (memulihkan) {
+        Scaffold(topBar = { FatisdaTopBar() }, containerColor = PageBackground) { padding ->
+            LoadingContent(padding)
+        }
+        return
+    }
 
     val logout: () -> Unit = {
         scope.launch { container.authRepository.signOut() }
@@ -79,47 +97,46 @@ private fun FatisdaApp(container: AppContainer) {
         password = ""
     }
 
-    val u = user
-    if (u == null) {
-        LoginScreen(
-            email = email,
-            password = password,
-            onEmailChange = {
-                email = it
-                error = null
-            },
-            onPasswordChange = {
-                password = it
-                error = null
-            },
-            onLoginClick = {
-                scope.launch {
-                    isLoading = true
+    Crossfade(targetState = user, animationSpec = tween(350), label = "masuk") { u ->
+        if (u == null) {
+            LoginScreen(
+                email = email,
+                password = password,
+                onEmailChange = {
+                    email = it
                     error = null
+                },
+                onPasswordChange = {
+                    password = it
+                    error = null
+                },
+                onLoginClick = {
+                    scope.launch {
+                        isLoading = true
+                        error = null
 
-                    // Email: hapus spasi di awal/akhir dan jadikan huruf kecil.
-                    // Kata sandi TIDAK di-trim karena spasi bisa jadi bagian dari kata sandi.
-                    val cleanEmail = email.trim().lowercase()
+                        val cleanEmail = email.trim().lowercase()
 
-                    container.authRepository.signIn(cleanEmail, password)
-                        .onSuccess { user = it }
-                        .onFailure { err ->
-                            Log.e("FatisdaAuth", "Login gagal: ${err.message}", err)
-                            error = err.message ?: "Gagal masuk. Periksa email/username dan kata sandi."
-                        }
-                    isLoading = false
-                }
-            },
-            isLoading = isLoading,
-            errorMessage = error,
-            infoMessage = if (AppContainer.PAKAI_FIREBASE) null
-            else "Mode demo: masuk dengan mahasiswa1, dosen1, atau admin (kata sandi bebas)."
-        )
-    } else {
-        when (u.role) {
-            Role.MAHASISWA -> MahasiswaApp(u, container, logout)
-            Role.DOSEN -> DosenApp(u, container, logout)
-            Role.ADMIN -> AdminApp(u, container, logout)
+                        container.authRepository.signIn(cleanEmail, password)
+                            .onSuccess { user = it }
+                            .onFailure { err ->
+                                Log.e("FatisdaAuth", "Login gagal: ${err.message}", err)
+                                error = err.message ?: "Gagal masuk. Periksa email/username dan kata sandi."
+                            }
+                        isLoading = false
+                    }
+                },
+                isLoading = isLoading,
+                errorMessage = error,
+                infoMessage = if (AppContainer.PAKAI_FIREBASE) null
+                else "Mode demo: masuk dengan mahasiswa1, dosen1, atau admin (kata sandi bebas)."
+            )
+        } else {
+            when (u.role) {
+                Role.MAHASISWA -> MahasiswaApp(u, container, logout)
+                Role.DOSEN -> DosenApp(u, container, logout)
+                Role.ADMIN -> AdminApp(u, container, logout)
+            }
         }
     }
 }

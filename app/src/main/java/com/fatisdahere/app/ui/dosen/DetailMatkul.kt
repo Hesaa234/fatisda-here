@@ -36,7 +36,24 @@ fun DetailMatkul(
     Scaffold(
         modifier,
         topBar = {
+<<<<<<< HEAD
             FatisdaTopBar(username, onProfileClick, onBack)
+=======
+            HeaderGradien(
+                judul = matkul.nama,
+                subjudul = "${matkul.kode} · ${matkul.ruang}",
+                onBack = onBack,
+                userName = username,
+                onUserClick = onProfileClick
+            ) {
+                StatistikHeader(
+                    listOf(
+                        "${matkul.jumlahPeserta}" to "Peserta",
+                        "${riwayat.size}" to "Pertemuan"
+                    )
+                )
+            }
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
         },
         containerColor = PageBackground
     ) { padding ->
@@ -44,11 +61,16 @@ fun DetailMatkul(
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
+<<<<<<< HEAD
             verticalArrangement = Arrangement.spacedBy(16.dp)
+=======
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
         ) {
 
             item {
                 SectionCard {
+<<<<<<< HEAD
                     Column(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -68,6 +90,8 @@ fun DetailMatkul(
                         )
                     }
 
+=======
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
                     PrimaryButton(
                         statusSesi ?: "Buka Sesi Absen",
                         onBukaSesi,
@@ -103,7 +127,11 @@ fun DetailMatkul(
 
             if (riwayat.isEmpty()) {
                 item {
+<<<<<<< HEAD
                     HelperText("Belum ada pertemuan.")
+=======
+                    KartuKosong("Belum ada pertemuan.")
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
                 }
             }
 
@@ -116,12 +144,20 @@ fun DetailMatkul(
 
 @Composable
 private fun KartuPertemuan(p: Pertemuan) {
+<<<<<<< HEAD
     ItemCard {
+=======
+    ItemCard(inisial = "P${p.nomor}") {
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
         Column(
             Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             ItemTitle("Pertemuan ${p.nomor}")
+<<<<<<< HEAD
+=======
+            if (p.terjadwal) StatusPill("Terjadwal", UnsBlue)
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
 
             Text(
                 text = buildAnnotatedString {

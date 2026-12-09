@@ -10,10 +10,6 @@ import com.google.firebase.FirebaseNetworkException
 import kotlinx.coroutines.tasks.await
 import kotlin.coroutines.cancellation.CancellationException
 
-/**
- * Login asli dengan Firebase Authentication.
- * Setelah email dan kata sandi benar, data user (nama, role, NIM/NIP) dibaca dari users/{uid}.
- */
 class FirebaseAuthRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
@@ -49,5 +45,27 @@ class FirebaseAuthRepository(
 
     override suspend fun signOut() {
         auth.signOut()
+    }
+
+    override suspend fun currentUser(): AppUser? {
+        val uid = auth.currentUser?.uid ?: return null
+        return try {
+            db.collection("users").document(uid).get().await().toAppUser()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    override suspend fun sendPasswordReset(email: String): Result<Unit> = try {
+        auth.sendPasswordResetEmail(email.trim()).await()
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: FirebaseNetworkException) {
+        Result.failure(IllegalStateException("Tidak ada koneksi internet."))
+    } catch (e: Exception) {
+        Result.failure(IllegalStateException(e.message ?: "Gagal mengirim email reset."))
     }
 }

@@ -23,6 +23,7 @@ fun PantauSesi(
     onBack: () -> Unit,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
+<<<<<<< HEAD
     onLihatKeterangan: (KehadiranMahasiswa) -> Unit = {}
 ) {
     var tampilDialog by remember { mutableStateOf(false) }
@@ -31,11 +32,24 @@ fun PantauSesi(
     Scaffold(
         modifier,
         topBar = { FatisdaTopBar(username, onProfileClick, onBack) },
+=======
+    onLihatKeterangan: (KehadiranMahasiswa) -> Unit = {},
+    diperbarui: String? = null
+) {
+    var tampilDialog by remember { mutableStateOf(false) }
+    val hadir = daftarKehadiran.count { it.status == AttendanceStatus.Hadir }
+    val sudahMasuk = daftarKehadiran.count { it.status != AttendanceStatus.BelumAbsen }
+
+    Scaffold(
+        modifier,
+        topBar = { HeaderHalaman("Pantau Sesi", sesi.judul, username, onProfileClick, onBack) },
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
         containerColor = PageBackground
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
+<<<<<<< HEAD
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -44,6 +58,14 @@ fun PantauSesi(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(sesi.judul, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = UnsNavy)
                         Spacer(Modifier.height(4.dp))
+=======
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                SectionCard {
+                    LiveBadge()
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
                         InfoRow("Waktu", sesi.waktu)
                         InfoRow("Ruang", sesi.ruang)
                     }
@@ -57,11 +79,27 @@ fun PantauSesi(
                             modifier = Modifier.padding(bottom = 6.dp)
                         )
                     }
+<<<<<<< HEAD
+=======
+                    StatistikBaris(
+                        listOf(
+                            AttendanceStatus.Hadir, AttendanceStatus.Izin, AttendanceStatus.Sakit, AttendanceStatus.BelumAbsen
+                        ).map { st -> ItemStat("${daftarKehadiran.count { it.status == st }}", st.label, st.color) }
+                    )
+                    HelperText(
+                        "$sudahMasuk dari ${daftarKehadiran.size} mahasiswa sudah mengisi absen" +
+                            (diperbarui?.let { " · diperbarui $it (otomatis tiap 10 detik)" } ?: "")
+                    )
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
                     SecondaryButton("Tutup Sesi Lebih Awal", { tampilDialog = true }, color = StatusDanger)
                 }
             }
             item { SectionTitle("Daftar Kehadiran") }
+<<<<<<< HEAD
             if (daftarKehadiran.isEmpty()) item { HelperText("Belum ada peserta.") }
+=======
+            if (daftarKehadiran.isEmpty()) item { KartuKosong("Belum ada peserta.") }
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
             items(daftarKehadiran) { KartuMahasiswa(it) { onLihatKeterangan(it) } }
         }
     }
@@ -82,7 +120,11 @@ fun PantauSesi(
 
 @Composable
 private fun KartuMahasiswa(m: KehadiranMahasiswa, onLihat: () -> Unit) {
+<<<<<<< HEAD
     ItemCard {
+=======
+    ItemCard(inisial = m.nama, warnaInisial = if (m.status == AttendanceStatus.BelumAbsen) TextMuted else readableColor(m.status.color)) {
+>>>>>>> d636fee197218dab5d1d134914c86fb19adfbff2
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ItemTitle(m.nama)
             ItemSubtitle(m.nim)

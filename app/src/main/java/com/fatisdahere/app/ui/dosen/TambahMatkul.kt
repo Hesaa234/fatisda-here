@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import com.fatisdahere.app.ui.components.*
 import com.fatisdahere.app.ui.theme.*
 
-/** Dipakai untuk Tambah Mata Kuliah dan Edit Mata Kuliah. */
 @Composable
 fun TambahMatkul(
     username: String,
@@ -24,8 +23,10 @@ fun TambahMatkul(
     judul: String = "Tambah Mata Kuliah",
     kodeAwal: String = "",
     namaAwal: String = "",
-    ruanganAwal: String? = null
+    ruanganAwal: String? = null,
+    onHapus: (() -> Unit)? = null
 ) {
+    var konfirmasiHapus by remember { mutableStateOf(false) }
     var kode by remember { mutableStateOf(kodeAwal) }
     var nama by remember { mutableStateOf(namaAwal) }
     var ruangan by remember { mutableStateOf(ruanganAwal) }
@@ -35,7 +36,7 @@ fun TambahMatkul(
 
     Scaffold(
         modifier,
-        topBar = { FatisdaTopBar(username, onProfileClick, onBack) },
+        topBar = { HeaderHalaman(judul, "Isi data mata kuliah", username, onProfileClick, onBack) },
         containerColor = PageBackground
     ) { padding ->
         Column(
@@ -45,7 +46,7 @@ fun TambahMatkul(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            SectionCard(judul) {
+            SectionCard {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FieldLabel("Kode Mata Kuliah")
                     AppTextField(kode, { kode = it }, "contoh: WMC-A")
@@ -72,7 +73,23 @@ fun TambahMatkul(
                     enabled = bisaSimpan
                 )
             }
+            if (onHapus != null) {
+                DangerButton("Hapus Mata Kuliah", { konfirmasiHapus = true })
+            }
         }
+    }
+    if (konfirmasiHapus && onHapus != null) {
+        ConfirmDialog(
+            title = "Hapus mata kuliah ini?",
+            text = "Mata kuliah $namaAwal beserta SEMUA pertemuan, data kehadiran, dan foto bukti izin/sakit " +
+                "akan dihapus permanen dan tidak bisa dikembalikan.",
+            confirmText = "Hapus",
+            onConfirm = {
+                konfirmasiHapus = false
+                onHapus()
+            },
+            onDismiss = { konfirmasiHapus = false }
+        )
     }
 }
 
