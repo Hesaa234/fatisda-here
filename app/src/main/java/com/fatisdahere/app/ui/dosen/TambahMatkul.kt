@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.fatisdahere.app.ui.components.*
 import com.fatisdahere.app.ui.theme.*
 
+/** Dipakai untuk Tambah Mata Kuliah dan Edit Mata Kuliah. */
 @Composable
 fun TambahMatkul(
     username: String,
@@ -24,7 +25,7 @@ fun TambahMatkul(
     kodeAwal: String = "",
     namaAwal: String = "",
     ruanganAwal: String? = null,
-    onHapus: (() -> Unit)? = null
+    onHapus: (() -> Unit)? = null // null = mode tambah (tombol hapus disembunyikan)
 ) {
     var konfirmasiHapus by remember { mutableStateOf(false) }
     var kode by remember { mutableStateOf(kodeAwal) }

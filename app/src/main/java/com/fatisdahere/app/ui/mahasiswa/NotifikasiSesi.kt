@@ -12,9 +12,20 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
+/**
+ * Notifikasi "sesi absen dibuka" untuk mahasiswa.
+ *
+ * Cara kerja: selama aplikasi berjalan (dibuka, atau masih di latar belakang / recent apps),
+ * MahasiswaApp memantau koleksi sessions secara realtime. Kalau dosen membuka sesi baru di
+ * matkul mahasiswa, notifikasi ini muncul.
+ *
+ * Keterbatasan: kalau aplikasi sudah ditutup penuh, notifikasi tidak muncul. Notifikasi
+ * push sungguhan butuh server (Firebase Cloud Functions + FCM) yang memerlukan paket berbayar.
+ */
 object NotifikasiSesi {
     private const val CHANNEL_ID = "sesi_absen"
 
+    /** true kalau perlu meminta izin notifikasi dulu (Android 13 ke atas). */
     fun perluIzin(context: Context): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -28,9 +39,11 @@ object NotifikasiSesi {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }
 
+    /** Tampilkan notifikasi; diam saja kalau izin belum diberikan. */
     fun tampilkan(context: Context, id: Int, judul: String, isi: String) {
         if (perluIzin(context)) return
         buatChannel(context)
+        // Ketuk notifikasi -> buka aplikasi
         val buka = context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP }
         val pending = buka?.let {
@@ -48,6 +61,7 @@ object NotifikasiSesi {
         try {
             NotificationManagerCompat.from(context).notify(id, notif)
         } catch (e: SecurityException) {
+            // izin dicabut di tengah jalan: abaikan
         }
     }
 }

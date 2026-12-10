@@ -17,6 +17,12 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import java.util.Date
 
+/*
+ * Pengubah dokumen Firestore <-> model data. Nama field mengikuti docs/ERD.md.
+ * Dokumen yang field wajibnya kosong/salah tipe dilewati (hasilnya null), supaya
+ * satu data rusak di Console tidak membuat aplikasi crash.
+ */
+
 private fun DocumentSnapshot.ms(field: String): Long? = getTimestamp(field)?.toDate()?.time
 
 internal fun ts(ms: Long): Timestamp = Timestamp(Date(ms))
@@ -110,6 +116,7 @@ internal fun DocumentSnapshot.toAttendance(): Attendance? {
     )
 }
 
+/** Field kosong tidak ditulis. */
 internal fun Attendance.toMap(): Map<String, Any> = buildMap {
     put("sessionId", sessionId)
     put("courseId", courseId)

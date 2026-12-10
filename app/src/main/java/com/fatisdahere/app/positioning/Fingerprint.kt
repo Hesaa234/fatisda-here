@@ -31,4 +31,6 @@ class FingerprintData(
             ReferenceScan(point.roomId, point.label, vector)
         }
     }
+
+    fun roomName(roomId: String): String = rooms.firstOrNull { it.roomId == roomId }?.name ?: roomId
 }
