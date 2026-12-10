@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 val UnsBlue = Color(0xFF0A84D6)
+val UnsBlueLight = Color(0xFF3AA0E3)
 val UnsTeal = Color(0xFF19B5C9)
 val UnsNavy = Color(0xFF12263A)
 val PageBackground = Color(0xFFF3F8FC)
@@ -25,6 +26,7 @@ val StatusSuccess = Color(0xFF1FA971)
 val StatusWarning = Color(0xFFF2A900)
 val StatusDanger = Color(0xFFE5484D)
 val StatusGray = Color(0xFF6B8299)
+val StatusNeutral = StatusGray
 
 val GradienUtama = Brush.linearGradient(listOf(UnsBlue, UnsTeal))
 

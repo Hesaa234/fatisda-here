@@ -7,6 +7,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.fatisdahere.app.ui.components.*
 import com.fatisdahere.app.ui.theme.*
 
+/** Profil mahasiswa. Memakai ProfileContent yang sama dengan dosen dan admin (termasuk konfirmasi Log Out). */
 @Composable
 fun StudentProfileScreen(
     name: String,

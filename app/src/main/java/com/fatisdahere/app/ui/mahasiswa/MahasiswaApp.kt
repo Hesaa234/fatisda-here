@@ -30,14 +30,16 @@ import kotlin.coroutines.cancellation.CancellationException
 
 private enum class LayarMahasiswa { HOME, COURSE_DETAIL, SCANNING, RESULT, PROFILE }
 
+/** Jumlah scan Wi-Fi per percobaan absen. Android membatasi 4 scan per 2 menit, jadi jangan lebih dari 4. */
 private const val SCAN_PER_ABSEN = 3
 
+/** Semua data yang dibutuhkan halaman mahasiswa, dimuat sekaligus dari repository. */
 private class DataMahasiswa(
     val courses: List<Course>,
     val rooms: Map<String, Room>,
     val lecturers: Map<String, AppUser>,
-    val sessions: Map<String, List<AttendanceSession>>,
-    val myAttendance: Map<String, Attendance>,
+    val sessions: Map<String, List<AttendanceSession>>, // courseId -> sesi, urut lama ke baru
+    val myAttendance: Map<String, Attendance>, // sessionId -> kehadiran saya
 ) {
     fun namaRuang(id: String) = rooms[id]?.name ?: id
     fun namaDosen(id: String) = lecturers[id]?.name ?: "-"
@@ -54,6 +56,7 @@ private suspend fun muatDataMahasiswa(c: AppContainer, uid: String): DataMahasis
     return DataMahasiswa(courses, rooms, lecturers, sessions, mine)
 }
 
+/** bisaCobaLagi = false kalau mencoba lagi pasti percuma (sudah absen, sesi berakhir). */
 private class HasilAbsen(
     val status: AttendanceStatus,
     val state: ResultState,
@@ -61,6 +64,14 @@ private class HasilAbsen(
     val bisaCobaLagi: Boolean = true
 )
 
+/**
+ * Alur mahasiswa:
+ * Beranda -> Absen (sesi aktif) -> Scanning -> Hasil -> Beranda
+ * Beranda -> Detail Matkul -> Absen ...
+ * Header (nama di kanan atas) -> Profil -> Log Out
+ *
+ * Data diambil dari repository di AppContainer (sekarang data dummy, nanti Firebase).
+ */
 @Composable
 fun MahasiswaApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
     var layar by rememberSaveable { mutableStateOf(LayarMahasiswa.HOME) }
@@ -70,8 +81,8 @@ fun MahasiswaApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
     var versi by remember { mutableStateOf(0) }
     var data by remember { mutableStateOf<DataMahasiswa?>(null) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    var galatMuat by remember { mutableStateOf<String?>(null) }
-    var galatAksi by remember { mutableStateOf<String?>(null) }
+    var galatMuat by remember { mutableStateOf<String?>(null) } // gagal memuat data
+    var galatAksi by remember { mutableStateOf<String?>(null) } // gagal menyimpan perubahan
     var proses by remember { mutableStateOf<ProsesAbsen>(ProsesAbsen.Siap) }
     var jobAbsen by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
@@ -90,6 +101,7 @@ fun MahasiswaApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
 
     galatAksi?.let { ErrorDialog(it) { galatAksi = null } }
 
+    // ---------- Notifikasi & beranda realtime saat dosen membuka sesi ----------
     val context = LocalContext.current
     val izinNotifikasi = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
@@ -97,12 +109,12 @@ fun MahasiswaApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
     }
     val courseIds = data?.courses?.map { it.id }.orEmpty()
     DisposableEffect(courseIds) {
-        var dikenal: Set<String>? = null
+        var dikenal: Set<String>? = null // sesi yang sudah ada saat mulai memantau (tidak dinotifikasi)
         val berhenti = container.sessionRepository.listenSessions(courseIds) { daftar ->
             val sebelumnya = dikenal
             dikenal = daftar.map { it.id }.toSet()
             if (sebelumnya == null) return@listenSessions
-            if (dikenal != sebelumnya) versi++
+            if (dikenal != sebelumnya) versi++ // ada sesi baru/terhapus: muat ulang beranda
 
             val jam = System.currentTimeMillis()
             daftar.filter { it.id !in sebelumnya && it.closedAtMs == null && it.endAtMs > jam }.forEach { s ->
@@ -119,6 +131,7 @@ fun MahasiswaApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
         onDispose { berhenti() }
     }
 
+    // Keluar dari halaman absen membatalkan scan yang sedang berjalan
     val keHome = {
         jobAbsen?.cancel()
         layar = LayarMahasiswa.HOME
@@ -190,11 +203,16 @@ fun MahasiswaApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
         versi++
     }
 
+    /**
+     * Hadir: scan Wi-Fi, putuskan dengan engine KNN, catat percobaannya, lalu simpan kalau diterima.
+     * Sakit/Izin: disimpan sebagai keterangan manual beserta catatan dan foto bukti.
+     */
     fun kirimAbsen(sesi: SessionUi, status: AttendanceStatus, izin: KeteranganIzin?) {
         if (jobAbsen?.isActive == true) return
         val sessionId = sesi.sessionId ?: return
         jobAbsen = scope.launch {
             try {
+                // Cek ulang: sesi bisa saja sudah lewat atau ditutup dosen sejak halaman dibuka
                 suspend fun sesiMasihBuka() = container.sessionRepository.sessionsOfCourse(sesi.courseId)
                     .firstOrNull { it.id == sessionId }?.isOpen(System.currentTimeMillis()) == true
                 val sesiBerakhir = HasilAbsen(
@@ -220,24 +238,24 @@ fun MahasiswaApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
                 }
 
                 if (status == AttendanceStatus.Hadir) {
+                    // Batas KNN terbaru dari Firestore (kalau gagal, pakai yang terakhir / default di kode)
                     val params = container.muatParameterKnn()
                     if (sesi.roomId !in params.rooms) {
-                        val pesanGagal = if (container.dataRuanganGagal) {
-                            "Data ruangan belum bisa dimuat. Periksa koneksi internet lalu coba lagi."
-                        } else {
-                            "Ruangan ${sesi.room} belum punya data fingerprint Wi-Fi. Hubungi dosen."
-                        }
-                        return@launch tampilkanHasil(HasilAbsen(status, ResultState.Rejected, pesanGagal))
+                        return@launch tampilkanHasil(
+                            HasilAbsen(status, ResultState.Rejected, "Ruangan ${sesi.room} belum punya data fingerprint Wi-Fi. Hubungi dosen.")
+                        )
                     }
 
                     val scanner = container.wifiScanner
                     proses = ProsesAbsen.Memindai(0, SCAN_PER_ABSEN)
+                    // PDR: langkah dihitung selama scan; kalau pindah lebih dari batas, absen ditolak (MOVING)
                     val (scans, gerakan) = container.motionTracker.rekam {
                         scanner.scan(SCAN_PER_ABSEN) { proses = ProsesAbsen.Memindai(it, SCAN_PER_ABSEN) }
                     }
                     val decision = KnnPositioningEngine(container.fingerprint, params).decide(scans, gerakan, sesi.roomId)
 
                     proses = ProsesAbsen.Memproses
+                    // Log percobaan tidak boleh menggagalkan absen
                     try {
                         container.attendanceRepository.saveAttempt(
                             Attempt(
@@ -253,6 +271,7 @@ fun MahasiswaApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        // abaikan
                     }
 
                     if (!decision.accepted) {
@@ -271,6 +290,7 @@ fun MahasiswaApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
                         validScans = decision.validScans,
                         displacementM = decision.displacementM
                     )
+                    // Scan bisa sampai 30 detik; sesi mungkin berakhir di tengahnya
                     if (!sesiMasihBuka()) return@launch tampilkanHasil(sesiBerakhir)
                 }
 
@@ -294,6 +314,7 @@ fun MahasiswaApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
         }
     }
 
+    // Sesi terbuka pertama dari semua matkul saya
     val sesiTerbuka = d.courses.flatMap { c ->
         d.sessions[c.id].orEmpty().filter { it.isOpen(now) }.map { c to it }
     }.minByOrNull { it.second.startAtMs }
