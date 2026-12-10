@@ -39,7 +39,6 @@ data class KalibrasiRuangan(
     val live: DataKalibrasi? = null,
     val draft: DataKalibrasi? = null,
     val version: Int = 0,
-    val bawaan: Boolean = false,
 ) {
     val dipakai: Boolean get() = status == StatusRuangan.AKTIF && live?.batas != null
 
@@ -58,59 +57,43 @@ private const val PANJANG_PREFIX_AP = 14
 fun slugRuangan(nama: String): String =
     nama.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
-fun ruanganBawaan(
-    fingerprint: FingerprintData,
-    params: PositioningParams,
-): List<KalibrasiRuangan> = fingerprint.rooms.mapNotNull { info ->
-    val batas = params.rooms[info.roomId] ?: return@mapNotNull null
-    val titik = fingerprint.points.filter { it.roomId == info.roomId }
-        .map { TitikUkur(it.label, it.scans, fingerprint.device) }
-    KalibrasiRuangan(
-        roomId = info.roomId,
-        name = info.name,
-        status = StatusRuangan.AKTIF,
-        live = DataKalibrasi(titik, emptyList(), BatasRuangan(batas.mainApPrefix, batas.rssiMin, batas.distanceMax)),
-        bawaan = true,
-    )
-}
+fun fingerprintKosong() = FingerprintData(
+    version = VERSI_DASAR,
+    device = "",
+    ssid = SSID_KAMPUS,
+    missingRssi = RSSI_HILANG,
+    rooms = emptyList(),
+    bssids = emptyList(),
+    points = emptyList(),
+)
 
-fun gabungkanKalibrasi(
-    dasar: FingerprintData,
+fun bangunDariKalibrasi(
     paramsDasar: PositioningParams,
     daftar: List<KalibrasiRuangan>,
 ): Pair<FingerprintData, PositioningParams> {
     val aktif = daftar.filter { it.dipakai && it.live != null && it.live.dalam.isNotEmpty() }
-    val nonaktif = daftar.filter { it.status == StatusRuangan.NONAKTIF }.map { it.roomId }
-    val diganti = aktif.map { it.roomId }.toSet() + nonaktif
+    val adaNonaktif = daftar.any { it.status == StatusRuangan.NONAKTIF }
 
-    val titikBaru = aktif.flatMap { k ->
+    val points = aktif.flatMap { k ->
         k.live!!.dalam.map { ReferencePoint(k.roomId, it.label, it.scans) }
     }
-    val points = dasar.points.filter { it.roomId !in diganti } + titikBaru
-
-    val namaBaru = aktif.associate { it.roomId to it.name }
-    val rooms = dasar.rooms.filter { it.roomId !in nonaktif }
-        .map { RoomInfo(it.roomId, namaBaru[it.roomId] ?: it.name) } +
-        aktif.filter { k -> dasar.rooms.none { it.roomId == k.roomId } }.map { RoomInfo(it.roomId, it.name) }
-
-    val bssids = (dasar.bssids.map { it.lowercase() } +
-        titikBaru.flatMap { p -> p.scans.flatMap { it.keys.map { b -> b.lowercase() } } }).distinct()
+    val rooms = aktif.map { RoomInfo(it.roomId, it.name) }
+    val bssids = points.flatMap { p -> p.scans.flatMap { it.keys.map { b -> b.lowercase() } } }.distinct()
 
     val fingerprint = FingerprintData(
-        version = if (aktif.isEmpty() && nonaktif.isEmpty()) dasar.version else "${dasar.version}-k${aktif.sumOf { it.version }}",
-        device = dasar.device,
-        ssid = dasar.ssid,
-        missingRssi = dasar.missingRssi,
+        version = if (aktif.isEmpty() && !adaNonaktif) VERSI_DASAR else "$VERSI_DASAR-k${aktif.sumOf { it.version }}",
+        device = "",
+        ssid = SSID_KAMPUS,
+        missingRssi = RSSI_HILANG,
         rooms = rooms,
         bssids = bssids,
         points = points,
     )
 
-    val paramRuangan = paramsDasar.rooms.filterKeys { it !in nonaktif } +
-        aktif.associate { k ->
-            val b = k.live!!.batas!!
-            k.roomId to RoomParams(b.mainApPrefix, b.rssiMin, b.distanceMax)
-        }
+    val paramRuangan = aktif.associate { k ->
+        val b = k.live!!.batas!!
+        k.roomId to RoomParams(b.mainApPrefix, b.rssiMin, b.distanceMax)
+    }
     return fingerprint to paramsDasar.copy(rooms = paramRuangan)
 }
 

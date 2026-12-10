@@ -222,9 +222,12 @@ fun MahasiswaApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
                 if (status == AttendanceStatus.Hadir) {
                     val params = container.muatParameterKnn()
                     if (sesi.roomId !in params.rooms) {
-                        return@launch tampilkanHasil(
-                            HasilAbsen(status, ResultState.Rejected, "Ruangan ${sesi.room} belum punya data fingerprint Wi-Fi. Hubungi dosen.")
-                        )
+                        val pesanGagal = if (container.dataRuanganGagal) {
+                            "Data ruangan belum bisa dimuat. Periksa koneksi internet lalu coba lagi."
+                        } else {
+                            "Ruangan ${sesi.room} belum punya data fingerprint Wi-Fi. Hubungi dosen."
+                        }
+                        return@launch tampilkanHasil(HasilAbsen(status, ResultState.Rejected, pesanGagal))
                     }
 
                     val scanner = container.wifiScanner

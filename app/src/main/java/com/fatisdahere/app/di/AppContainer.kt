@@ -7,11 +7,12 @@ import androidx.compose.runtime.setValue
 import com.fatisdahere.app.data.AttendanceRepository
 import com.fatisdahere.app.data.AuthRepository
 import com.fatisdahere.app.data.CourseRepository
-import com.fatisdahere.app.data.FingerprintLoader
 import com.fatisdahere.app.data.KalibrasiRepository
 import com.fatisdahere.app.data.KalibrasiRuanganRepository
 import com.fatisdahere.app.data.StatusRuangan
-import com.fatisdahere.app.data.gabungkanKalibrasi
+import com.fatisdahere.app.data.SSID_KAMPUS
+import com.fatisdahere.app.data.bangunDariKalibrasi
+import com.fatisdahere.app.data.fingerprintKosong
 import com.fatisdahere.app.data.PositioningConfigRepository
 import com.fatisdahere.app.data.RoomRepository
 import com.fatisdahere.app.data.SessionRepository
@@ -34,12 +35,13 @@ import kotlin.coroutines.cancellation.CancellationException
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
-    val fingerprintBawaan: FingerprintData by lazy { FingerprintLoader.load(appContext) }
-
-    var fingerprint: FingerprintData by mutableStateOf(fingerprintBawaan)
+    var fingerprint: FingerprintData by mutableStateOf(fingerprintKosong())
         private set
 
-    val wifiScanner: AndroidWifiScanner by lazy { AndroidWifiScanner(appContext, fingerprintBawaan.ssid) }
+    var dataRuanganGagal: Boolean by mutableStateOf(false)
+        private set
+
+    val wifiScanner: AndroidWifiScanner by lazy { AndroidWifiScanner(appContext, SSID_KAMPUS) }
 
     val motionTracker: MotionTracker by lazy { MotionTracker(appContext) }
 
@@ -72,14 +74,16 @@ class AppContainer(context: Context) {
         }
         try {
             val daftar = kalibrasiRuanganRepository.semuaAktif()
-            val (fp, params) = gabungkanKalibrasi(fingerprintBawaan, paramsConfig, daftar)
+            val (fp, params) = bangunDariKalibrasi(paramsConfig, daftar)
             fingerprint = fp
             positioningParams = params
+            dataRuanganGagal = false
             if (daftar.any { it.status != StatusRuangan.DRAFT }) sumber += " + kalibrasi ruangan"
             sumberParameter = sumber
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            dataRuanganGagal = true
             sumberParameter = sumber
         }
         return positioningParams

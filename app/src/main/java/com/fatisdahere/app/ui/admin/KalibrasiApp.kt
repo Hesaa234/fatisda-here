@@ -9,7 +9,7 @@ import com.fatisdahere.app.data.DataKalibrasi
 import com.fatisdahere.app.data.KalibrasiRuangan
 import com.fatisdahere.app.data.StatusRuangan
 import com.fatisdahere.app.data.TitikUkur
-import com.fatisdahere.app.data.ruanganBawaan
+import com.fatisdahere.app.data.SSID_KAMPUS
 import com.fatisdahere.app.data.slugRuangan
 import com.fatisdahere.app.di.AppContainer
 import com.fatisdahere.app.ui.components.*
@@ -40,14 +40,13 @@ fun KalibrasiApp(
     val scope = rememberCoroutineScope()
     val repo = container.kalibrasiRuanganRepository
 
+    LaunchedEffect(Unit) { container.muatParameterKnn() }
+
     LaunchedEffect(versi) {
         try {
             val remote = repo.semuaLengkap()
-            val ada = remote.map { it.roomId }.toSet()
-            val bawaan = ruanganBawaan(container.fingerprintBawaan, container.positioningParams)
-                .filter { it.roomId !in ada }
             val matkul = container.courseRepository.allCourses().map { it.roomId }.toSet()
-            data = DataKal((remote + bawaan).sortedBy { it.name.lowercase() }, matkul)
+            data = DataKal(remote.sortedBy { it.name.lowercase() }, matkul)
             galatMuat = null
         } catch (e: CancellationException) {
             throw e
@@ -100,7 +99,7 @@ fun KalibrasiApp(
     }
 
     suspend fun simpanDraft(k: KalibrasiRuangan, draft: DataKalibrasi?) {
-        repo.simpan(k.copy(draft = draft, bawaan = false))
+        repo.simpan(k.copy(draft = draft))
     }
 
     suspend fun terapkanPerubahan(k: KalibrasiRuangan) {
@@ -113,8 +112,7 @@ fun KalibrasiApp(
                 status = if (k.status == StatusRuangan.NONAKTIF) StatusRuangan.NONAKTIF else StatusRuangan.AKTIF,
                 live = live,
                 draft = kerja.copy(updatedAtMs = sekarang),
-                version = k.version + 1,
-                bawaan = false
+                version = k.version + 1
             )
         )
         container.roomRepository.simpanRuangan(k.roomId, k.name, batas.mainApPrefix)
@@ -134,7 +132,7 @@ fun KalibrasiApp(
         when {
             tujuan == LayarKal.BARU -> LayarBaru(
                 username = username,
-                ssid = container.fingerprintBawaan.ssid,
+                ssid = SSID_KAMPUS,
                 idTerpakai = d.ruangan.map { it.roomId }.toSet(),
                 sibuk = sibuk,
                 onLanjut = { nama ->
@@ -247,7 +245,7 @@ fun KalibrasiApp(
                 sibuk = sibuk,
                 onGanti = { nama ->
                     jalankan(sukses = "Nama ruangan diperbarui.") {
-                        repo.simpan(terpilih.copy(name = nama.trim(), bawaan = false))
+                        repo.simpan(terpilih.copy(name = nama.trim()))
                         val prefix = terpilih.live?.batas?.mainApPrefix
                         if (prefix != null) container.roomRepository.simpanRuangan(terpilih.roomId, nama.trim(), prefix)
                         container.muatParameterKnn()
@@ -258,8 +256,7 @@ fun KalibrasiApp(
                     jalankan(sukses = if (aktif) "Ruangan diaktifkan." else "Ruangan dinonaktifkan.") {
                         repo.simpan(
                             terpilih.copy(
-                                status = if (aktif) StatusRuangan.AKTIF else StatusRuangan.NONAKTIF,
-                                bawaan = false
+                                status = if (aktif) StatusRuangan.AKTIF else StatusRuangan.NONAKTIF
                             )
                         )
                         container.muatParameterKnn()

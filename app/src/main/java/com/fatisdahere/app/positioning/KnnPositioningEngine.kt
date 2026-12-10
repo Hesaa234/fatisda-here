@@ -17,11 +17,7 @@ data class PositioningParams(
             minValidScans = 2,
             maxDisplacementM = 1.5,
             minKnownBssids = 3,
-            rooms = mapOf(
-                "lab2-upt" to RoomParams("d0:15:a6:d6:7b", -75, 33.0),
-                "lab-upt-lt3" to RoomParams("d0:15:a6:d6:67", -75, 30.0),
-                "b4-05" to RoomParams("d0:15:a6:d6:ba", -75, 33.0),
-            ),
+            rooms = emptyMap(),
         )
     }
 }
