@@ -17,16 +17,6 @@ import com.fatisdahere.app.data.RoomRepository
 import com.fatisdahere.app.data.SessionRepository
 import com.fatisdahere.app.data.UserRepository
 import com.fatisdahere.app.data.auth.FirebaseAuthRepository
-import com.fatisdahere.app.data.fake.FakeAttendanceRepository
-import com.fatisdahere.app.data.fake.FakeAuthRepository
-import com.fatisdahere.app.data.fake.FakeCourseRepository
-import com.fatisdahere.app.data.fake.FakeDatabase
-import com.fatisdahere.app.data.fake.FakeKalibrasiRepository
-import com.fatisdahere.app.data.fake.FakeKalibrasiRuanganRepository
-import com.fatisdahere.app.data.fake.FakePositioningConfigRepository
-import com.fatisdahere.app.data.fake.FakeRoomRepository
-import com.fatisdahere.app.data.fake.FakeSessionRepository
-import com.fatisdahere.app.data.fake.FakeUserRepository
 import com.fatisdahere.app.data.firestore.FirestoreAttendanceRepository
 import com.fatisdahere.app.data.firestore.FirestoreCourseRepository
 import com.fatisdahere.app.data.firestore.FirestoreKalibrasiRepository
@@ -43,10 +33,6 @@ import kotlin.coroutines.cancellation.CancellationException
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
-
-    companion object {
-        const val PAKAI_FIREBASE = true
-    }
 
     val fingerprintBawaan: FingerprintData by lazy { FingerprintLoader.load(appContext) }
 
@@ -66,7 +52,7 @@ class AppContainer(context: Context) {
     private var paramsConfig: PositioningParams = PositioningParams.default()
 
     val positioningConfigRepository: PositioningConfigRepository by lazy {
-        if (PAKAI_FIREBASE) FirestorePositioningConfigRepository() else FakePositioningConfigRepository()
+        FirestorePositioningConfigRepository()
     }
 
     suspend fun muatParameterKnn(): PositioningParams {
@@ -99,31 +85,29 @@ class AppContainer(context: Context) {
         return positioningParams
     }
 
-    private val fakeDb by lazy { FakeDatabase() }
-
     val authRepository: AuthRepository by lazy {
-        if (PAKAI_FIREBASE) FirebaseAuthRepository() else FakeAuthRepository(fakeDb)
+        FirebaseAuthRepository()
     }
     val userRepository: UserRepository by lazy {
-        if (PAKAI_FIREBASE) FirestoreUserRepository(appContext) else FakeUserRepository(fakeDb)
+        FirestoreUserRepository(appContext)
     }
     val roomRepository: RoomRepository by lazy {
-        if (PAKAI_FIREBASE) FirestoreRoomRepository() else FakeRoomRepository(fakeDb)
+        FirestoreRoomRepository()
     }
     val courseRepository: CourseRepository by lazy {
-        if (PAKAI_FIREBASE) FirestoreCourseRepository() else FakeCourseRepository(fakeDb)
+        FirestoreCourseRepository()
     }
     val sessionRepository: SessionRepository by lazy {
-        if (PAKAI_FIREBASE) FirestoreSessionRepository() else FakeSessionRepository(fakeDb)
+        FirestoreSessionRepository()
     }
     val attendanceRepository: AttendanceRepository by lazy {
-        if (PAKAI_FIREBASE) FirestoreAttendanceRepository() else FakeAttendanceRepository(fakeDb)
+        FirestoreAttendanceRepository()
     }
     val kalibrasiRepository: KalibrasiRepository by lazy {
-        if (PAKAI_FIREBASE) FirestoreKalibrasiRepository() else FakeKalibrasiRepository(fakeDb)
+        FirestoreKalibrasiRepository()
     }
 
     val kalibrasiRuanganRepository: KalibrasiRuanganRepository by lazy {
-        if (PAKAI_FIREBASE) FirestoreKalibrasiRuanganRepository() else FakeKalibrasiRuanganRepository(fakeDb)
+        FirestoreKalibrasiRuanganRepository()
     }
 }
