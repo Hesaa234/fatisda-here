@@ -11,8 +11,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.fatisdahere.app.data.KalibrasiRuangan
 import com.fatisdahere.app.data.KnnTest
@@ -68,6 +70,47 @@ private fun jelaskan(alasan: String?): String = when (alasan) {
 }
 
 private fun persenTeks(a: Int, b: Int) = if (b == 0) "-" else "${(a * 100.0 / b).roundToInt()}%"
+
+private fun angka1(v: Double?) = if (v == null) "-" else String.format(Locale.US, "%.1f", v)
+
+private fun rataJarak(daftar: List<KnnTest>): Double? =
+    daftar.mapNotNull { it.avgDistance }.takeIf { it.isNotEmpty() }?.average()
+
+private fun susunRekap(namaRuangan: String, versi: String, riwayat: List<KnnTest>): String {
+    val dalam = riwayat.filter { it.position == TestPosition.DALAM }
+    val luar = riwayat.filter { it.position == TestPosition.LUAR }
+    val dalamBenar = dalam.count { it.accepted }
+    val luarBenar = luar.count { !it.accepted }
+    val waktu = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+    val baris = StringBuilder()
+    baris.appendLine("Ruangan: $namaRuangan")
+    baris.appendLine("Versi data: $versi")
+    baris.appendLine("Dalam diterima: $dalamBenar dari ${dalam.size}")
+    baris.appendLine("Luar ditolak: $luarBenar dari ${luar.size}")
+    baris.appendLine("Salah tolak: ${dalam.size - dalamBenar}")
+    baris.appendLine("Salah terima: ${luar.size - luarBenar}")
+    baris.appendLine("Akurasi: ${persenTeks(dalamBenar + luarBenar, riwayat.size)}")
+    baris.appendLine("Rata-rata jarak dalam: ${angka1(rataJarak(dalam))}")
+    baris.appendLine("Rata-rata jarak luar: ${angka1(rataJarak(luar))}")
+    baris.appendLine()
+    baris.appendLine("waktu,posisi,keputusan,scan_lolos,jarak_rata2,rssi_min,jarak_maks,hp,alasan")
+    riwayat.sortedBy { it.createdAtMs }.forEach { t ->
+        baris.appendLine(
+            listOf(
+                waktu.format(Date(t.createdAtMs)),
+                t.position.label,
+                if (t.accepted) "diterima" else "ditolak",
+                "${t.validScans}/${t.scans.size}",
+                angka1(t.avgDistance),
+                t.rssiMin.toString(),
+                angka1(t.distanceMax),
+                t.deviceModel,
+                t.reason ?: "-"
+            ).joinToString(",")
+        )
+    }
+    return baris.toString()
+}
 
 @Composable
 fun LayarUji(
@@ -200,6 +243,14 @@ fun LayarUji(
     val luar = riwayat.filter { it.position == TestPosition.LUAR }
     val dalamBenar = dalam.count { it.accepted }
     val luarBenar = luar.count { !it.accepted }
+    val salahTolak = dalam.size - dalamBenar
+    val salahTerima = luar.size - luarBenar
+    val alasanTolak = riwayat.filter { !it.accepted }
+        .groupingBy { it.reason ?: "-" }.eachCount().entries.sortedByDescending { it.value }
+    val perBatas = riwayat.groupBy { it.rssiMin to it.distanceMax }
+    val clipboard = LocalClipboardManager.current
+    var tampilSemua by remember { mutableStateOf(false) }
+    var tersalin by remember(riwayat) { mutableStateOf(false) }
 
     Scaffold(
         topBar = { HeaderHalaman("Uji Cepat", k.name, username, onProfileClick, onBack) },
@@ -271,15 +322,51 @@ fun LayarUji(
                         ItemStat(persenTeks(luarBenar, luar.size), "Luar ditolak", StatusWarning)
                     )
                 )
+                StatistikBaris(
+                    listOf(
+                        ItemStat(persenTeks(dalamBenar + luarBenar, riwayat.size), "Akurasi", StatusSuccess),
+                        ItemStat("$salahTolak", "Salah tolak", StatusDanger),
+                        ItemStat("$salahTerima", "Salah terima", StatusDanger)
+                    )
+                )
                 HelperText("Dalam diterima $dalamBenar dari ${dalam.size} uji; luar ditolak $luarBenar dari ${luar.size} uji. Hanya uji dengan data kalibrasi yang sama yang dihitung.")
+                if (riwayat.isNotEmpty()) {
+                    HelperText("Rata-rata jarak KNN: dalam ${angka1(rataJarak(dalam))} · luar ${angka1(rataJarak(luar))}")
+                    if (perBatas.size > 1) {
+                        HelperText("Per batas yang dipakai:")
+                        perBatas.entries.sortedByDescending { e -> e.value.maxOf { it.createdAtMs } }.forEach { (b, daftar) ->
+                            val d = daftar.filter { it.position == TestPosition.DALAM }
+                            val l = daftar.filter { it.position == TestPosition.LUAR }
+                            HelperText(
+                                "RSSI ${b.first} · jarak ${angka1(b.second)}: dalam diterima ${d.count { it.accepted }}/${d.size} · luar ditolak ${l.count { !it.accepted }}/${l.size}"
+                            )
+                        }
+                    }
+                    if (alasanTolak.isNotEmpty()) {
+                        HelperText("Alasan penolakan:")
+                        alasanTolak.forEach { (alasan, jumlah) ->
+                            HelperText("$jumlah× ${jelaskan(alasan)}")
+                        }
+                    }
+                    SecondaryButton(
+                        if (tersalin) "Rekap tersalin" else "Salin rekap",
+                        {
+                            clipboard.setText(AnnotatedString(susunRekap(k.name, fingerprint.version, riwayat)))
+                            tersalin = true
+                        }
+                    )
+                }
             }
             if (riwayat.isEmpty()) KartuKosong("Belum ada uji.")
             val format = remember { SimpleDateFormat("dd MMM HH:mm", Locale("id", "ID")) }
-            riwayat.take(15).forEach { t ->
+            val tampil = if (tampilSemua) riwayat else riwayat.take(15)
+            tampil.forEach { t ->
                 ItemCard {
                     Column(Modifier.weight(1f)) {
                         ItemTitle("${t.position.label} · ${if (t.accepted) "diterima" else "ditolak"}")
                         ItemSubtitle(format.format(Date(t.createdAtMs)) + (t.reason?.let { " · " + jelaskan(it) } ?: ""))
+                        ItemSubtitle("Scan lolos ${t.validScans}/${t.scans.size} · jarak ${angka1(t.avgDistance)} · RSSI ${t.rssiMin} · maks ${angka1(t.distanceMax)}")
+                        if (t.deviceModel.isNotBlank()) ItemSubtitle(t.deviceModel)
                     }
                     TombolMini(
                         "Hapus",
@@ -299,6 +386,12 @@ fun LayarUji(
                         terisi = false
                     )
                 }
+            }
+            if (riwayat.size > 15) {
+                SecondaryButton(
+                    if (tampilSemua) "Tampilkan 15 terbaru" else "Tampilkan semua (${riwayat.size})",
+                    { tampilSemua = !tampilSemua }
+                )
             }
         }
     }
