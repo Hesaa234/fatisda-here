@@ -110,9 +110,7 @@ private fun FatisdaApp(container: AppContainer) {
                     }
                 },
                 isLoading = isLoading,
-                errorMessage = error,
-                infoMessage = if (AppContainer.PAKAI_FIREBASE) null
-                else "Mode demo: masuk dengan mahasiswa1, dosen1, atau admin (kata sandi bebas)."
+                errorMessage = error
             )
         } else {
             when (u.role) {
