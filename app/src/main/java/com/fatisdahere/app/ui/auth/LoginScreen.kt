@@ -41,8 +41,7 @@ fun LoginScreen(
     onLoginClick: () -> Unit,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
-    errorMessage: String? = null,
-    infoMessage: String? = null
+    errorMessage: String? = null
 ) {
     var tampilSandi by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -129,7 +128,6 @@ fun LoginScreen(
                             fontSize = 13.sp,
                             color = TextMuted
                         )
-                        if (infoMessage != null) HelperText(infoMessage, color = UnsBlue)
                     }
                 }
             }
@@ -140,5 +138,5 @@ fun LoginScreen(
 @Preview(showBackground = true)
 @Composable
 private fun LoginScreenPreview() {
-    FatisdaTheme { LoginScreen("", "", {}, {}, {}, infoMessage = "Mode demo") }
+    FatisdaTheme { LoginScreen("", "", {}, {}, {}) }
 }

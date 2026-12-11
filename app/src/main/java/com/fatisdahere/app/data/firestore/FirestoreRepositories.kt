@@ -33,14 +33,6 @@ import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
 import kotlin.coroutines.cancellation.CancellationException
 
-/*
- * Versi Firebase dari semua repository (lihat data/Repositories.kt).
- * Perilakunya sama dengan versi dummy di data/fake/, jadi layar tidak perlu diubah.
- *
- * Catatan query: filter waktu dan pengurutan dilakukan di aplikasi (bukan di query)
- * supaya tidak perlu membuat composite index di Firebase Console.
- */
-
 private const val USERS = "users"
 private const val ROOMS = "rooms"
 private const val COURSES = "courses"
@@ -50,17 +42,10 @@ private const val ATTEMPTS = "attempts"
 private const val PROOFS = "proofs"
 private const val KNN_TESTS = "knnTests"
 
-/** Batas aman jumlah nilai untuk whereIn (SDK lama membatasi 10). */
 private const val IN_LIMIT = 10
 
-/** Satu batch Firestore maksimal 500 operasi. */
 private const val BATCH_LIMIT = 450
 
-/**
- * Hapus kehadiran (hasil [kehadiran]) beserta foto buktinya, lalu dokumen [lainnya].
- * Foto bukti punya id yang sama dengan kehadirannya (sessionId_uid), dan hanya dihapus kalau
- * hasProof = true: menghapus dokumen yang tidak ada akan ditolak rules dan menggagalkan batch.
- */
 private suspend fun FirebaseFirestore.hapusKehadiranDan(kehadiran: Query, vararg lainnya: Query) {
     val dokKehadiran = kehadiran.get().await().documents
     val refs = dokKehadiran.filter { it.getBoolean("hasProof") == true }
@@ -100,10 +85,6 @@ class FirestoreUserRepository(
         db.collection(USERS).get().await().documents.mapNotNull { it.toAppUser() }
             .sortedWith(compareBy({ it.role.ordinal }, { it.name }))
 
-    /**
-     * Akun dibuat lewat "instance Firebase kedua". Kalau memakai FirebaseAuth utama,
-     * Firebase otomatis me-login-kan akun baru dan admin ikut ter-logout.
-     */
     override suspend fun createAccount(account: NewAccount): Result<AppUser> {
         val email = account.email.trim().lowercase()
         if (account.name.isBlank() || email.isBlank()) {
@@ -126,7 +107,6 @@ class FirestoreUserRepository(
                 nim = account.nim?.trim()?.ifEmpty { null },
                 nip = account.nip?.trim()?.ifEmpty { null },
             )
-            // Ditulis dengan sesi admin (instance utama), jadi rules "hanya admin" berlaku.
             db.collection(USERS).document(uid).set(user.toMap()).await()
             Result.success(user)
         } catch (e: CancellationException) {
@@ -158,6 +138,19 @@ class FirestoreRoomRepository(
 ) : RoomRepository {
     override suspend fun rooms(): List<Room> =
         db.collection(ROOMS).get().await().documents.mapNotNull { it.toRoom() }.sortedBy { it.name }
+
+    override suspend fun simpanRuangan(id: String, nama: String, mainApPrefix: String) {
+        val ref = db.collection(ROOMS).document(id)
+        if (ref.get().await().exists()) {
+            ref.update(mapOf("name" to nama, "mainApPrefix" to mainApPrefix)).await()
+        } else {
+            ref.set(mapOf("name" to nama, "building" to "", "floor" to 0, "mainApPrefix" to mainApPrefix)).await()
+        }
+    }
+
+    override suspend fun hapusRuangan(id: String) {
+        db.collection(ROOMS).document(id).delete().await()
+    }
 }
 
 class FirestoreCourseRepository(
@@ -176,7 +169,6 @@ class FirestoreCourseRepository(
         db.collection(COURSES).get().await().documents.mapNotNull { it.toCourse() }.sortedBy { it.code }
 
     override suspend fun addCourse(course: Course): Course {
-        // id dari kode, misalnya "WMC-A" -> "wmc-a"; ditambah -2, -3 kalau sudah dipakai
         val dasar = slug(course.code)
         var id = dasar
         var n = 2
@@ -188,10 +180,6 @@ class FirestoreCourseRepository(
 
     override suspend fun updateCourse(course: Course) {
         db.collection(COURSES).document(course.id).set(course.toMap()).await()
-    }
-
-    override suspend fun setStudents(courseId: String, studentIds: List<String>) {
-        db.collection(COURSES).document(courseId).update("studentIds", studentIds.distinct()).await()
     }
 
     override suspend fun addStudent(courseId: String, studentId: String) {
@@ -206,7 +194,6 @@ class FirestoreCourseRepository(
             .await()
     }
 
-    /** Urutan: data turunan dulu (bukti, kehadiran, sesi), matkul terakhir. */
     override suspend fun deleteCourse(courseId: String) {
         db.hapusKehadiranDan(
             db.collection(ATTENDANCES).whereEqualTo("courseId", courseId),
@@ -220,14 +207,6 @@ class FirestoreSessionRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
 ) : SessionRepository {
 
-    override suspend fun openSessionsFor(courseIds: List<String>, nowMs: Long): List<AttendanceSession> {
-        if (courseIds.isEmpty()) return emptyList()
-        return courseIds.distinct().chunked(IN_LIMIT).flatMap { chunk ->
-            db.collection(SESSIONS).whereIn("courseId", chunk)
-                .get().await().documents.mapNotNull { it.toSession() }
-        }.filter { it.isOpen(nowMs) }
-    }
-
     override suspend fun sessionsOfCourse(courseId: String): List<AttendanceSession> =
         db.collection(SESSIONS).whereEqualTo("courseId", courseId)
             .get().await().documents.mapNotNull { it.toSession() }
@@ -240,7 +219,6 @@ class FirestoreSessionRepository(
         startAtMs: Long,
         endAtMs: Long,
     ): AttendanceSession {
-        // id "<courseId>-p<nomor>", contoh "wmc-a-p4"
         var nomor = sessionsOfCourse(courseId).size + 1
         var id = "$courseId-p$nomor"
         while (db.collection(SESSIONS).document(id).get().await().exists()) id = "$courseId-p${++nomor}"
@@ -261,8 +239,6 @@ class FirestoreSessionRepository(
     override fun listenSessions(courseIds: List<String>, onChange: (List<AttendanceSession>) -> Unit): () -> Unit {
         val ids = courseIds.distinct()
         if (ids.isEmpty()) return {}
-        // Satu listener per potongan 10 matkul. onChange baru dipanggil setelah SEMUA potongan
-        // mengirim data pertamanya, supaya daftar awal selalu lengkap.
         val potongan = ids.chunked(IN_LIMIT)
         val hasil = mutableMapOf<Int, List<AttendanceSession>>()
         val listeners: List<ListenerRegistration> = potongan.mapIndexed { i, chunk ->
@@ -280,13 +256,6 @@ class FirestoreAttendanceRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
 ) : AttendanceRepository {
 
-    override suspend fun hasAttended(sessionId: String, uid: String): Boolean =
-        db.collection(ATTENDANCES).document(attendanceId(sessionId, uid)).get().await().exists()
-
-    /**
-     * Memakai transaksi supaya absen dua kali di sesi yang sama pasti ditolak.
-     * Foto bukti (kalau ada) ditulis di transaksi yang sama, jadi tidak ada foto tanpa absen.
-     */
     override suspend fun save(attendance: Attendance, proof: Proof?): Result<Unit> = try {
         val ref = db.collection(ATTENDANCES).document(attendance.id)
         db.runTransaction { tx ->
@@ -299,11 +268,9 @@ class FirestoreAttendanceRepository(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        // Pesan dari dalam transaksi kadang terbungkus exception lain
         val pesan = generateSequence<Throwable>(e) { it.cause }
             .mapNotNull { it.message }
             .firstOrNull { it.contains("sudah absen") }
-        // Ditolak rules server: sesi sudah berakhir / belum mulai menurut jam server, atau bukan peserta
         val ditolak = generateSequence<Throwable>(e) { it.cause }.any { it.message?.contains("PERMISSION_DENIED") == true }
         Result.failure(
             IllegalStateException(
@@ -336,14 +303,12 @@ class FirestoreAttendanceRepository(
     override suspend fun setManualStatus(sessionId: String, courseId: String, studentId: String, status: PresenceStatus?) {
         val ref = db.collection(ATTENDANCES).document(attendanceId(sessionId, studentId))
         if (status == null) {
-            ref.delete().await() // Alpa = tidak ada dokumen
-            // Foto bukti ikut dihapus; kalau gagal (misalnya tidak ada) tidak apa-apa
+            ref.delete().await()
             try {
                 db.collection(PROOFS).document(attendanceId(sessionId, studentId)).delete().await()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // abaikan
             }
             return
         }

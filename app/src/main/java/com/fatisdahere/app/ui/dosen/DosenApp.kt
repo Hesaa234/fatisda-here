@@ -26,7 +26,6 @@ private enum class LayarDosen {
     KELOLA_PESERTA, REKAP_KEHADIRAN, EDIT_MATKUL, PROFIL
 }
 
-/** Semua data yang dibutuhkan halaman dosen. */
 private class DataDosen(
     val courses: List<Course>,
     val rooms: List<Room>,
@@ -71,7 +70,6 @@ private suspend fun muatDataDosen(c: AppContainer, uid: String): DataDosen {
     return DataDosen(courses, rooms, users, semuaMahasiswa, sessions, attendances)
 }
 
-/** Keterangan Sakit/Izin yang sedang dibuka dosen di dialog. */
 private data class BuktiTerbuka(
     val sessionId: String,
     val uid: String,
@@ -80,18 +78,6 @@ private data class BuktiTerbuka(
     val adaBukti: Boolean
 )
 
-/**
- * Alur dosen:
- * Beranda -> Tambah Mata Kuliah
- * Beranda -> Detail Matkul -> Buka Sesi Absen -> Beranda (sesi aktif muncul)
- *                          -> Kelola Peserta
- *                          -> Rekap Kehadiran
- *                          -> Edit Matkul
- * Beranda -> Pantau Sesi -> (Tutup sesi) -> Beranda
- * Header (nama di kanan atas) -> Profil -> Log Out
- *
- * Data diambil dari repository di AppContainer (sekarang data dummy, nanti Firebase).
- */
 @Composable
 fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
 
@@ -100,13 +86,14 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
     var versi by remember { mutableStateOf(0) }
     var data by remember { mutableStateOf<DataDosen?>(null) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    var galatMuat by remember { mutableStateOf<String?>(null) } // gagal memuat data
-    var galatAksi by remember { mutableStateOf<String?>(null) } // gagal menyimpan perubahan
+    var galatMuat by remember { mutableStateOf<String?>(null) }
+    var galatAksi by remember { mutableStateOf<String?>(null) }
     var buktiTerbuka by remember { mutableStateOf<BuktiTerbuka?>(null) }
-    // Sesi yang sedang dipantau (supaya tahu kalau sesinya berakhir saat halaman Pantau terbuka)
     var pantauSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     var waktuMuat by remember { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) { container.muatParameterKnn() }
 
     LaunchedEffect(user.uid, versi) {
         try {
@@ -121,7 +108,6 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
         }
     }
 
-    // Perbarui waktu setiap detik ketika halaman Detail Matkul terbuka.
     if (layar == LayarDosen.DETAIL_MATKUL) {
         LaunchedEffect(layar) {
             while (true) {
@@ -146,7 +132,6 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
         )
     }
 
-    // Perbarui data kehadiran setiap 10 detik di halaman Pantau Sesi.
     if (layar == LayarDosen.PANTAU_SESI) {
         LaunchedEffect(layar) {
             while (true) {
@@ -156,7 +141,6 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
         }
     }
 
-    /** Jalankan perubahan data, lalu muat ulang. */
     fun ubah(aksi: suspend () -> Unit) {
         scope.launch {
             try {
@@ -170,7 +154,6 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
         }
     }
 
-    // Tombol back sistem.
     BackHandler(enabled = layar != LayarDosen.BERANDA) {
         layar = when (layar) {
             LayarDosen.BUKA_SESI,
@@ -209,8 +192,6 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
     val keDetail = { layar = LayarDosen.DETAIL_MATKUL }
     val keProfil = { layar = LayarDosen.PROFIL }
 
-    // ---------- Data tampilan ----------
-
     val daftarMatkul = d.courses.map {
         MataKuliah(
             it.code,
@@ -221,7 +202,6 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
         )
     }
 
-    // Hanya sesi yang benar-benar sudah dimulai dan belum selesai.
     val sesiBerjalan = d.sessions.values
         .flatten()
         .filter {
@@ -258,8 +238,6 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
         it.id == courseIdTerpilih
     }
 
-    // Cari sesi yang masih terjadwal atau sedang berlangsung
-    // khusus untuk mata kuliah yang sedang dipilih.
     val sesiMatkul = course?.let { c ->
         d.sessions[c.id].orEmpty()
             .filter {
@@ -268,7 +246,6 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
             .minByOrNull { it.startAtMs }
     }
 
-    // Tentukan status sesi berdasarkan waktu mulai dan selesai.
     val statusSesiMatkul = when {
         sesiMatkul == null -> null
 
@@ -293,7 +270,6 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
         }.reversed()
     } ?: emptyList()
 
-    // Rekap per mahasiswa: hanya pertemuan yang sudah selesai; tidak ada catatan = Alpa
     val rekapMahasiswa: List<RekapMahasiswa> = course?.let { c ->
         val selesai = d.sessions[c.id].orEmpty().filter { it.hasEnded(now) }
         d.pesertaDari(c).map { u ->
@@ -309,10 +285,8 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
         }
     } ?: emptyList()
 
-    // Ruangan yang punya data fingerprint (selain ini, absen mahasiswa pasti ditolak)
     val ruanganBisaDipakai = d.rooms.filter { it.id in container.positioningParams.rooms }
 
-    // Sesi yang dipantau: yang dipilih dari Beranda, atau sesi berjalan pertama
     val sesiDipantau = d.sessions.values.flatten().firstOrNull { it.id == pantauSessionId }
     val courseDipantau = sesiDipantau?.let { s -> d.courses.firstOrNull { it.id == s.courseId } }
 
@@ -446,7 +420,6 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
                 kodeAwal = course.code,
                 namaAwal = course.name,
                 ruanganAwal = matkul.ruang,
-                // ruangan lama tetap ditampilkan walaupun belum punya fingerprint, supaya pilihan awal tidak hilang
                 daftarRuangan = (ruanganBisaDipakai + d.rooms.filter { it.id == course.roomId }).distinct().map { it.name },
                 kodeTerpakai = d.courses
                     .filter { it.id != course.id }
@@ -598,11 +571,9 @@ fun DosenApp(user: AppUser, container: AppContainer, onLogout: () -> Unit) {
     }
 }
 
-/** Jam:menit:detik, untuk "diperbarui 13:05:20" di Pantau Sesi. */
 private fun formatJamDetik(ms: Long): String =
     java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale("id", "ID")).format(java.util.Date(ms))
 
-/** Ditampilkan kalau sesi yang sedang dipantau sudah berakhir atau ditutup. */
 @Composable
 private fun SesiBerakhir(
     username: String,
@@ -632,14 +603,9 @@ private fun SesiBerakhir(
     }
 }
 
-/** Tanggal untuk nama file, misalnya 2026-11-13. */
 private fun formatTanggalFile(ms: Long): String =
     java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(ms))
 
-/**
- * Rekap kehadiran satu matkul dalam format CSV (pemisah ";" supaya langsung rapi di Excel
- * berbahasa Indonesia). Baris = mahasiswa, kolom = pertemuan yang sudah selesai.
- */
 private fun buatCsvRekap(course: Course, selesai: List<AttendanceSession>, d: DataDosen): String {
     fun sel(teks: String) = if (teks.contains(';') || teks.contains('"')) "\"" + teks.replace("\"", "\"\"") + "\"" else teks
     val sb = StringBuilder()
