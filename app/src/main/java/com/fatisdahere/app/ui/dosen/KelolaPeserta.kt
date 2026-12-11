@@ -1,10 +1,8 @@
 package com.fatisdahere.app.ui.dosen
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,10 +14,6 @@ import androidx.compose.ui.unit.sp
 import com.fatisdahere.app.ui.components.*
 import com.fatisdahere.app.ui.theme.*
 
-/**
- * @param peserta peserta yang sudah terdaftar di matkul ini
- * @param daftarMahasiswa semua mahasiswa yang bisa ditambahkan (cari berdasarkan NIM / nama)
- */
 @Composable
 fun KelolaPeserta(
     username: String,
@@ -33,7 +27,7 @@ fun KelolaPeserta(
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
-    var pesan by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // teks, isError
+    var pesan by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var hapusTarget by remember { mutableStateOf<Peserta?>(null) }
 
     val q = query.trim()

@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
@@ -25,18 +24,12 @@ import com.fatisdahere.app.data.Role
 import com.fatisdahere.app.ui.components.*
 import com.fatisdahere.app.ui.theme.*
 
-/*
- * Layar-layar halaman admin. Alur dan datanya diatur di AdminApp.kt.
- */
-
-// ---------- Model tampilan ----------
-
 data class AkunUi(
     val uid: String,
     val nama: String,
     val email: String,
     val role: Role,
-    val nomorInduk: String? // NIM untuk mahasiswa, NIP untuk dosen
+    val nomorInduk: String?
 )
 
 data class MatkulAdminUi(
@@ -50,8 +43,6 @@ data class MatkulAdminUi(
     val judul get() = "($kode) - $nama"
 }
 
-data class RuanganUi(val id: String, val nama: String, val lokasi: String, val apUtama: String)
-
 fun labelRole(role: Role) = when (role) {
     Role.MAHASISWA -> "Mahasiswa"
     Role.DOSEN -> "Dosen"
@@ -64,8 +55,6 @@ private fun warnaRole(role: Role) = when (role) {
     Role.ADMIN -> UnsNavy
 }
 
-// ---------- Beranda admin ----------
-
 @Composable
 fun BerandaAdmin(
     username: String,
@@ -75,8 +64,7 @@ fun BerandaAdmin(
     onAkun: () -> Unit,
     onMatkul: () -> Unit,
     onRuangan: () -> Unit,
-    onProfileClick: () -> Unit,
-    onTesKnn: () -> Unit = {}
+    onProfileClick: () -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -94,8 +82,7 @@ fun BerandaAdmin(
             item { SectionTitle("Panel Admin") }
             item { MenuCard("Akun", "$jumlahAkun akun mahasiswa, dosen, dan admin", onAkun) }
             item { MenuCard("Mata Kuliah", "$jumlahMatkul mata kuliah · atur dosen dan peserta", onMatkul) }
-            item { MenuCard("Ruangan", "$jumlahRuangan ruangan dengan data fingerprint", onRuangan) }
-            item { MenuCard("Tes KNN & Kalibrasi", "Uji posisi di tiap ruangan, setel batas, rekap akurasi", onTesKnn) }
+            item { MenuCard("Kalibrasi Ruangan", "$jumlahRuangan ruangan · tambah ruangan baru, ukur titik, setel batas", onRuangan) }
         }
     }
 }
@@ -110,8 +97,6 @@ private fun MenuCard(judul: String, keterangan: String, onClick: () -> Unit) {
         Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = UnsBlue)
     }
 }
-
-// ---------- Akun ----------
 
 private val FilterRole = listOf<Role?>(null, Role.MAHASISWA, Role.DOSEN, Role.ADMIN)
 
@@ -306,14 +291,8 @@ fun FormAkun(
     }
 }
 
-/** Format email sederhana: ada teks@teks.domain tanpa spasi. */
 private val POLA_EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 
-/**
- * Edit akun: nama dan NIM/NIP bisa diubah; email dan peran tidak (email dipakai untuk login di
- * Firebase Authentication). Kata sandi tidak bisa dilihat/diubah admin, tapi admin bisa
- * mengirim email reset kata sandi ke pemilik akun.
- */
 @Composable
 fun EditAkun(
     username: String,
@@ -405,8 +384,6 @@ fun EditAkun(
     }
 }
 
-// ---------- Mata kuliah ----------
-
 @Composable
 fun DaftarMatkulAdmin(
     username: String,
@@ -449,16 +426,12 @@ fun DaftarMatkulAdmin(
     }
 }
 
-/**
- * Form tambah/edit mata kuliah oleh admin (bisa memilih dosen pengampu).
- * onKelolaPeserta null = mode tambah (tombol peserta disembunyikan).
- */
 @Composable
 fun FormMatkulAdmin(
     username: String,
     judul: String,
-    daftarDosen: List<Pair<String, String>>, // uid, nama
-    daftarRuangan: List<Pair<String, String>>, // id, nama
+    daftarDosen: List<Pair<String, String>>,
+    daftarRuangan: List<Pair<String, String>>,
     kodeTerpakai: List<String>,
     onSimpan: (kode: String, nama: String, dosenId: String, ruanganId: String) -> Unit,
     onBack: () -> Unit,
@@ -470,7 +443,7 @@ fun FormMatkulAdmin(
     isLoading: Boolean = false,
     errorMessage: String? = null,
     onKelolaPeserta: (() -> Unit)? = null,
-    onHapus: (() -> Unit)? = null // null = mode tambah (tombol hapus disembunyikan)
+    onHapus: (() -> Unit)? = null
 ) {
     var konfirmasiHapus by remember { mutableStateOf(false) }
     var kode by remember { mutableStateOf(kodeAwal) }
@@ -556,50 +529,6 @@ fun FormMatkulAdmin(
         )
     }
 }
-
-// ---------- Ruangan ----------
-
-@Composable
-fun DaftarRuangan(
-    username: String,
-    ruangan: List<RuanganUi>,
-    onBack: () -> Unit,
-    onProfileClick: () -> Unit
-) {
-    Scaffold(
-        topBar = { HeaderHalaman("Ruangan", "Data ruangan hasil kalibrasi", username, onProfileClick, onBack) },
-        containerColor = PageBackground
-    ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                SectionCard {
-                    HelperText(
-                        "Ruangan dibuat dari hasil kalibrasi fingerprint, jadi tidak ditambah dari aplikasi. " +
-                            "Data diubah lewat Firebase Console (koleksi rooms)."
-                    )
-                }
-            }
-            if (ruangan.isEmpty()) item { KartuKosong("Belum ada data ruangan.") }
-            items(ruangan) { r ->
-                ItemCard(inisial = r.nama) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ItemTitle(r.nama)
-                        ItemSubtitle(r.lokasi)
-                        ItemSubtitle("AP utama: ${r.apUtama}")
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Text(r.id, fontSize = 12.sp, color = TextMuted, textAlign = TextAlign.End)
-                }
-            }
-        }
-    }
-}
-
-// ---------- Preview ----------
 
 @Preview(showBackground = true)
 @Composable

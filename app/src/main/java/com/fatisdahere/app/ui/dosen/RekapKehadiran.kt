@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
@@ -21,20 +20,10 @@ import androidx.compose.ui.unit.sp
 import com.fatisdahere.app.ui.components.*
 import com.fatisdahere.app.ui.theme.*
 
-/** Status yang bisa dipilih dosen. Belum Absen tidak bisa dipilih. */
 private val PilihanStatus = listOf(
     AttendanceStatus.Hadir, AttendanceStatus.Izin, AttendanceStatus.Sakit, AttendanceStatus.Alpa
 )
 
-/**
- * Dua tampilan:
- *  - Per Pertemuan: status tiap mahasiswa di satu pertemuan, bisa diubah dosen
- *  - Per Mahasiswa: jumlah Hadir/Izin/Sakit/Alpa dan % kehadiran tiap mahasiswa (pertemuan yang sudah selesai)
- *
- * @param riwayat pertemuan, terbaru di atas
- * @param catatanUntuk daftar status mahasiswa untuk satu pertemuan
- * @param rekapMahasiswa rekap per mahasiswa untuk tab "Per Mahasiswa"
- */
 @Composable
 fun RekapKehadiran(
     username: String,
@@ -52,13 +41,11 @@ fun RekapKehadiran(
     namaFileCsv: String = "rekap-kehadiran.csv"
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var pesanEkspor by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // teks, isError
-    // Pilih lokasi simpan (Download, Drive, dll) lewat pemilih file Android; tanpa izin penyimpanan
+    var pesanEkspor by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val simpanCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null || buatCsv == null) return@rememberLauncherForActivityResult
         pesanEkspor = try {
             context.contentResolver.openOutputStream(uri)?.use { out ->
-                // BOM supaya Excel membaca huruf dengan benar (UTF-8)
                 out.write("\uFEFF".toByteArray(Charsets.UTF_8))
                 out.write(buatCsv().toByteArray(Charsets.UTF_8))
             } ?: throw IllegalStateException("File tidak bisa dibuat.")
@@ -69,8 +56,6 @@ fun RekapKehadiran(
     }
     var perMahasiswa by remember { mutableStateOf(false) }
     var hapusTarget by remember { mutableStateOf<Pertemuan?>(null) }
-    // Disimpan sebagai sessionId supaya pilihan tetap sama setelah data dimuat ulang.
-    // Default: pertemuan terbaru yang sudah dimulai (bukan yang masih terjadwal).
     var dipilihId by remember {
         mutableStateOf((riwayat.firstOrNull { !it.terjadwal } ?: riwayat.firstOrNull())?.sessionId)
     }
@@ -187,7 +172,6 @@ private fun KartuCatatan(
     }
 }
 
-/** Isi tab "Per Mahasiswa": ringkasan kelas lalu kartu tiap mahasiswa. */
 private fun androidx.compose.foundation.lazy.LazyListScope.isiPerMahasiswa(rekap: List<RekapMahasiswa>) {
     val totalPertemuan = rekap.maxOfOrNull { it.total } ?: 0
     if (rekap.isEmpty() || totalPertemuan == 0) {

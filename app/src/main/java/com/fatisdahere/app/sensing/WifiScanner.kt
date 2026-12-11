@@ -20,7 +20,6 @@ class AndroidWifiScanner(context: Context, private val ssid: String) : WifiScann
     private val appContext = context.applicationContext
     private val wifiManager = appContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
 
-    /** Jumlah scan pada pemanggilan terakhir yang tidak menghasilkan data baru (kena throttling Android). */
     var staleScanCount: Int = 0
         private set
 
